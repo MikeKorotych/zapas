@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZapasCore
 
-// The answers below keep the shape of real ones; names, ids and sums are made up.
+// The answers below keep the shape of real ones; names, ids, sums and the moments when limits start over are made up.
 
 private func json(_ text: String) -> Data { Data(text.utf8) }
 private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
@@ -16,13 +16,13 @@ private let now = date("2026-12-24T16:00:00Z")
 
     @Test func claudeReportsWhatIsLeft() throws {
         let reading = try claude(#"""
-        {"five_hour":null,"seven_day":{"utilization":25,"utilization_precise":24.5,"resets_at":"2026-12-30T15:00:00+00:00"},
-         "model_scoped":[{"display_name":"Fable","utilization":100,"utilization_precise":99.9,"resets_at":"2026-12-30T15:00:00.123456+00:00"}]}
+        {"five_hour":null,"seven_day":{"utilization":25,"utilization_precise":24.5,"resets_at":"2026-12-29T09:00:00+00:00"},
+         "model_scoped":[{"display_name":"Fable","utilization":100,"utilization_precise":99.9,"resets_at":"2026-12-29T09:00:00.123456+00:00"}]}
         """#)
         #expect(reading.plan == "Ultra")
         #expect(reading.meters.map(\.title) == ["Тиждень", "Fable"])
         #expect(abs(reading.meters[0].remaining - 0.755) < 0.0001)
-        #expect(reading.meters[0].resetsAt == date("2026-12-30T15:00:00Z"))
+        #expect(reading.meters[0].resetsAt == date("2026-12-29T09:00:00Z"))
         // At the limit the precise value lags behind; and one model running out does not stop the service.
         #expect(reading.meters[1].remaining == 0)
         #expect(reading.meters[1].resetsAt != nil)
@@ -30,7 +30,7 @@ private let now = date("2026-12-24T16:00:00Z")
     }
 
     @Test func claudeSessionWinsWhenTighter() throws {
-        let reading = try claude(#"{"five_hour":{"utilization":80,"resets_at":"2026-12-24T18:00:00Z"},"seven_day":{"utilization":25,"resets_at":"2026-12-30T15:00:00Z"}}"#)
+        let reading = try claude(#"{"five_hour":{"utilization":80,"resets_at":"2026-12-24T18:00:00Z"},"seven_day":{"utilization":25,"resets_at":"2026-12-29T09:00:00Z"}}"#)
         #expect(reading.headline(at: now)?.id == "5h")
         // After the reset the old number says nothing: the week is what counts.
         #expect(reading.headline(at: date("2026-12-24T18:00:01Z"))?.id == "7d")
@@ -38,7 +38,7 @@ private let now = date("2026-12-24T16:00:00Z")
     }
 
     @Test func claudeAnswerFromMemoryKeepsItsAge() throws {
-        let week = #""seven_day":{"utilization":25,"resets_at":"2026-12-30T15:00:00Z"}"#
+        let week = #""seven_day":{"utilization":25,"resets_at":"2026-12-29T09:00:00Z"}"#
         #expect(try claude("{\(week)}").takenAt == now)
         #expect(try claude(#"{\#(week),"seven_day_breakdown":{"as_of":"2026-12-24T11:30:00.170903+00:00"}}"#).takenAt < date("2026-12-24T11:30:01Z"))
         // A server clock ahead of this one does not put the answer into the future.
@@ -53,10 +53,10 @@ private let now = date("2026-12-24T16:00:00Z")
 
     @Test func codexWeekAndCredits() throws {
         let reading = try CodexParser.reading(json(#"""
-        {"rateLimits":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798419949},"secondary":null,
+        {"rateLimits":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798600000},"secondary":null,
           "credits":{"hasCredits":true,"unlimited":false,"balance":"1000.5"},"planType":"prolite"},
-         "rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798419949}},
-          "spark":{"limitId":"spark","limitName":"Spark","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1798419949}}},
+         "rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798600000}},
+          "spark":{"limitId":"spark","limitName":"Spark","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1798600000}}},
          "rateLimitResetCredits":{"availableCount":2}}
         """#), at: now)
         #expect(reading.plan == "Pro 100")
@@ -69,7 +69,7 @@ private let now = date("2026-12-24T16:00:00Z")
 
     @Test func codexSavedResetsKeepTheirExpiry() throws {
         let reading = try CodexParser.reading(json(#"""
-        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":10080,"resetsAt":1798419949},"planType":"pro"},
+        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":10080,"resetsAt":1798600000},"planType":"pro"},
          "rateLimitResetCredits":{"availableCount":3,"credits":[
           {"id":"a","resetType":"codexRateLimits","status":"available","grantedAt":1797000000,"expiresAt":1799000000},
           {"id":"b","resetType":"codexRateLimits","status":"available","grantedAt":1797000000,"expiresAt":null},
@@ -81,7 +81,7 @@ private let now = date("2026-12-24T16:00:00Z")
 
     @Test func codexShortWindowComesFirst() throws {
         let reading = try CodexParser.reading(json(#"""
-        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1798130000},"secondary":{"usedPercent":60,"windowDurationMins":10080,"resetsAt":1798419949},
+        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1798130000},"secondary":{"usedPercent":60,"windowDurationMins":10080,"resetsAt":1798600000},
           "credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"planType":"plus"}}
         """#), at: now)
         #expect(reading.meters.map(\.title) == ["5 год", "Тиждень"])
@@ -92,18 +92,18 @@ private let now = date("2026-12-24T16:00:00Z")
 
     @Test func grokWeekAndWallet() throws {
         let reading = try GrokParser.reading(json(#"""
-        {"config":{"creditUsagePercent":13.0,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-18T10:56:33.539+00:00","end":"2026-12-25T10:56:33.539+00:00"},
+        {"config":{"creditUsagePercent":40.0,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-19T08:00:00.500+00:00","end":"2026-12-26T08:00:00.500+00:00"},
           "prepaidBalance":{"val":1250}},"subscription_tier":"SuperGrok"}
         """#), at: now)
         #expect(reading.plan == "SuperGrok")
         #expect(reading.meters.first?.title == "Тиждень")
-        #expect(abs(reading.meters.first!.remaining - 0.87) < 0.0001)
+        #expect(abs(reading.meters.first!.remaining - 0.6) < 0.0001)
         #expect(reading.meters.first?.resetsAt != nil)
         #expect(reading.balances.first?.amount == 12.5)
     }
 
     @Test func grokUntouchedWeekIsFull() throws {
-        let reading = try GrokParser.reading(json(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2026-12-25T10:56:33.539+00:00"}}}"#), at: now)
+        let reading = try GrokParser.reading(json(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2026-12-26T08:00:00.500+00:00"}}}"#), at: now)
         #expect(reading.meters.first?.remaining == 1)
         #expect(reading.balances.isEmpty)
         #expect(throws: SourceError.self) { try GrokParser.reading(json("{}"), at: now) }
@@ -112,9 +112,9 @@ private let now = date("2026-12-24T16:00:00Z")
     @Test func antigravityHeadlineIsGemini() throws {
         let reading = try AntigravityParser.reading(json(#"""
         {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
-          {"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.258,"reset_time":"2026-12-27T20:30:20Z"},
-                                             {"id":"gemini-5h","window":"5h","remaining_fraction":0.99,"reset_time":"2026-12-24T21:15:55Z"}]},
-          {"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.01,"reset_time":"2026-12-26T17:57:36Z"},
+          {"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.25,"reset_time":"2026-12-28T06:00:00Z"},
+                                             {"id":"gemini-5h","window":"5h","remaining_fraction":0.9,"reset_time":"2026-12-24T20:00:00Z"}]},
+          {"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.05,"reset_time":"2026-12-27T12:00:00Z"},
                                                      {"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}
         """#), at: now)
         #expect(reading.meters.map(\.title) == ["Gemini · 5 год", "Gemini · тиждень", "Claude і GPT · 5 год", "Claude і GPT · тиждень"])

@@ -57,7 +57,7 @@ private let kyiv: Calendar = {
                 Balance(id: "c", title: "Second", amount: 10, unit: .money("USD"), grants: [Grant(amount: 10, expiresAt: date("2027-08-01T00:00:00Z"))]),
                 Balance(id: "d", title: "Pennies", amount: 0.4, unit: .money("USD"), grants: [Grant(amount: 0.4, expiresAt: date("2026-12-25T00:00:00Z"))]),
             ]),
-            .codex: Reading(takenAt: now, meters: [Meter(id: "w", title: "Тиждень", remaining: 0.09, resetsAt: date("2026-12-28T01:05:00Z"), isHeadline: true)]),
+            .codex: Reading(takenAt: now, meters: [Meter(id: "w", title: "Тиждень", remaining: 0.09, resetsAt: date("2026-12-28T06:30:00Z"), isHeadline: true)]),
             .claude: Reading(takenAt: now, meters: [Meter(id: "m", title: "Fable", remaining: 0, resetsAt: date("2026-12-30T00:00:00Z"), isHeadline: false)]),
         ]
         let items = Attention.items(readings, now: now)
@@ -123,7 +123,7 @@ private let kyiv: Calendar = {
         #expect(Format.duration(20) == "менше хвилини")
         #expect(Format.day(date("2026-12-27T10:00:00Z"), now: now, calendar: kyiv) == "27 груд.")
         #expect(Format.day(date("2027-08-01T10:00:00Z"), now: now, calendar: kyiv) == "1 серп. 2027")
-        #expect(Format.moment(date("2026-12-28T01:05:49Z"), now: now, calendar: kyiv) == "28 груд. о 03:05")
+        #expect(Format.moment(date("2026-12-28T06:30:49Z"), now: now, calendar: kyiv) == "28 груд. о 08:30")
         #expect(Format.moment(date("2026-12-24T21:15:00Z"), now: now, calendar: kyiv) == "о 23:15")
         #expect(Format.age(now.addingTimeInterval(-30), now: now) == "щойно")
     }
