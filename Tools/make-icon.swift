@@ -1,30 +1,31 @@
-// Draws Resources/AppIcon.icns: four levels, one of them almost empty. Usage: swift Tools/make-icon.swift
-import AppKit
-
-func picture(_ pixels: Int) -> Data {
-    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
-                                  isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-    let unit = CGFloat(pixels) / 1024
-    func box(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> NSBezierPath {
-        NSBezierPath(roundedRect: NSRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit), xRadius: radius * unit, yRadius: radius * unit)
-    }
-    let plate = box(100, 100, 824, 824, 186)
-    NSGradient(starting: NSColor(srgbRed: 0.07, green: 0.20, blue: 0.19, alpha: 1), ending: NSColor(srgbRed: 0.12, green: 0.34, blue: 0.30, alpha: 1))!.draw(in: plate, angle: 90)
-    let mint = NSColor(srgbRed: 0.45, green: 0.90, blue: 0.75, alpha: 1), coral = NSColor(srgbRed: 1.0, green: 0.55, blue: 0.45, alpha: 1)
-    for (index, level) in [0.76, 0.16, 0.42, 0.90].enumerated() {
-        let x = 236 + CGFloat(index) * 148, height: CGFloat = 520
-        NSColor.white.withAlphaComponent(0.13).setFill()
-        box(x, 252, 108, height, 54).fill()
-        (level < 0.2 ? coral : mint).setFill()
-        box(x, 252, 108, max(108, height * level), 54).fill()
-    }
-    NSGraphicsContext.restoreGraphicsState()
-    return bitmap.representation(using: .png, properties: [:])!
-}
+// Packs Tools/icon.png (matches, one burning and one burnt down) into Resources/AppIcon.icns. Usage: swift Tools/make-icon.swift
+import SwiftUI
 
 let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let art = NSBitmapImageRep(data: try Data(contentsOf: root.appending(path: "Tools/icon.png")))!.cgImage!
+
+func picture(_ pixels: Int) -> Data {
+    let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.interpolationQuality = .high
+    let unit = CGFloat(pixels) / 1024
+    // The plate and margins of the macOS icon grid.
+    let plate = CGRect(x: 100 * unit, y: 100 * unit, width: 824 * unit, height: 824 * unit)
+    let outline = Path(roundedRect: plate, cornerRadius: 186 * unit, style: .continuous).cgPath
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -10 * unit), blur: 20 * unit, color: CGColor(gray: 0, alpha: 0.3))
+    context.addPath(outline)
+    context.setFillColor(CGColor(gray: 0, alpha: 1))
+    context.fillPath()
+    context.restoreGState()
+    context.addPath(outline)
+    context.clip()
+    // In the smallest sizes the symbol comes closer, otherwise it is hard to make out.
+    let zoom: CGFloat = pixels <= 32 ? 1.2 : 1
+    context.draw(art, in: plate.insetBy(dx: plate.width * (1 - zoom) / 2, dy: plate.height * (1 - zoom) / 2))
+    return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+}
+
 let set = FileManager.default.temporaryDirectory.appending(path: "Zapas-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
 for size in [16, 32, 128, 256, 512] {
