@@ -1,0 +1,183 @@
+import Foundation
+import Testing
+@testable import ZapasCore
+
+// The answers below keep the shape of real ones; names, ids and sums are made up.
+
+private func json(_ text: String) -> Data { Data(text.utf8) }
+private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+private let now = date("2026-12-24T16:00:00Z")
+
+@Suite struct SubscriptionTests {
+    private func claude(_ limits: String, available: Bool = true) throws -> Reading {
+        try ClaudeParser.reading(usage: json(#"{"subscription_type":"max","rate_limits_available":\#(available),"rate_limits":\#(limits)}"#),
+                                 account: json(#"{"subscriptionType":"Claude Ultra"}"#), at: now)
+    }
+
+    @Test func claudeReportsWhatIsLeft() throws {
+        let reading = try claude(#"""
+        {"five_hour":null,"seven_day":{"utilization":25,"utilization_precise":24.5,"resets_at":"2026-12-30T15:00:00+00:00"},
+         "model_scoped":[{"display_name":"Fable","utilization":100,"utilization_precise":99.9,"resets_at":"2026-12-30T15:00:00.123456+00:00"}]}
+        """#)
+        #expect(reading.plan == "Ultra")
+        #expect(reading.meters.map(\.title) == ["Тиждень", "Fable"])
+        #expect(abs(reading.meters[0].remaining - 0.755) < 0.0001)
+        #expect(reading.meters[0].resetsAt == date("2026-12-30T15:00:00Z"))
+        // At the limit the precise value lags behind; and one model running out does not stop the service.
+        #expect(reading.meters[1].remaining == 0)
+        #expect(reading.meters[1].resetsAt != nil)
+        #expect(reading.headline(at: now)?.id == "7d")
+    }
+
+    @Test func claudeSessionWinsWhenTighter() throws {
+        let reading = try claude(#"{"five_hour":{"utilization":80,"resets_at":"2026-12-24T18:00:00Z"},"seven_day":{"utilization":25,"resets_at":"2026-12-30T15:00:00Z"}}"#)
+        #expect(reading.headline(at: now)?.id == "5h")
+        // After the reset the old number says nothing: the week is what counts.
+        #expect(reading.headline(at: date("2026-12-24T18:00:01Z"))?.id == "7d")
+        #expect(reading.headline(at: date("2026-12-31T00:00:00Z")) == nil)
+    }
+
+    @Test func claudeAnswerFromMemoryKeepsItsAge() throws {
+        let week = #""seven_day":{"utilization":25,"resets_at":"2026-12-30T15:00:00Z"}"#
+        #expect(try claude("{\(week)}").takenAt == now)
+        #expect(try claude(#"{\#(week),"seven_day_breakdown":{"as_of":"2026-12-24T11:30:00.170903+00:00"}}"#).takenAt < date("2026-12-24T11:30:01Z"))
+        // A server clock ahead of this one does not put the answer into the future.
+        #expect(try claude(#"{\#(week),"seven_day_breakdown":{"as_of":"2026-12-24T16:05:00Z"}}"#).takenAt == now)
+    }
+
+    @Test func claudeWithoutLimitsIsNotZero() {
+        #expect(throws: SourceError.self) { try claude("null") }
+        #expect(throws: SourceError.self) { try claude("{}") }
+        #expect(throws: SourceError.signedOut("Claude Code працює без підписки. Увійдіть: claude /login")) { try claude("null", available: false) }
+    }
+
+    @Test func codexWeekAndCredits() throws {
+        let reading = try CodexParser.reading(json(#"""
+        {"rateLimits":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798419949},"secondary":null,
+          "credits":{"hasCredits":true,"unlimited":false,"balance":"1000.5"},"planType":"prolite"},
+         "rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798419949}},
+          "spark":{"limitId":"spark","limitName":"Spark","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1798419949}}},
+         "rateLimitResetCredits":{"availableCount":2}}
+        """#), at: now)
+        #expect(reading.plan == "Pro 100")
+        #expect(reading.meters.map(\.title) == ["Тиждень", "Spark · 5 год"])
+        #expect(abs(reading.headline(at: now)!.remaining - 0.09) < 0.0001)
+        #expect(reading.balances.first?.amount == 1000.5)
+        #expect(abs(reading.balances.first!.worth! - 40.02) < 0.0001)
+        #expect(reading.notes == ["Скидань ліміту в запасі: 2"])
+    }
+
+    @Test func codexShortWindowComesFirst() throws {
+        let reading = try CodexParser.reading(json(#"""
+        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1798130000},"secondary":{"usedPercent":60,"windowDurationMins":10080,"resetsAt":1798419949},
+          "credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"planType":"plus"}}
+        """#), at: now)
+        #expect(reading.meters.map(\.title) == ["5 год", "Тиждень"])
+        #expect(reading.headline(at: now)?.title == "Тиждень")
+        #expect(reading.balances.isEmpty)
+        #expect(reading.plan == "Plus")
+    }
+
+    @Test func grokWeekAndWallet() throws {
+        let reading = try GrokParser.reading(json(#"""
+        {"config":{"creditUsagePercent":13.0,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-18T10:56:33.539+00:00","end":"2026-12-25T10:56:33.539+00:00"},
+          "prepaidBalance":{"val":1250}},"subscription_tier":"SuperGrok"}
+        """#), at: now)
+        #expect(reading.plan == "SuperGrok")
+        #expect(reading.meters.first?.title == "Тиждень")
+        #expect(abs(reading.meters.first!.remaining - 0.87) < 0.0001)
+        #expect(reading.meters.first?.resetsAt != nil)
+        #expect(reading.balances.first?.amount == 12.5)
+    }
+
+    @Test func grokUntouchedWeekIsFull() throws {
+        let reading = try GrokParser.reading(json(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2026-12-25T10:56:33.539+00:00"}}}"#), at: now)
+        #expect(reading.meters.first?.remaining == 1)
+        #expect(reading.balances.isEmpty)
+        #expect(throws: SourceError.self) { try GrokParser.reading(json("{}"), at: now) }
+    }
+
+    @Test func antigravityHeadlineIsGemini() throws {
+        let reading = try AntigravityParser.reading(json(#"""
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+          {"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.258,"reset_time":"2026-12-27T20:30:20Z"},
+                                             {"id":"gemini-5h","window":"5h","remaining_fraction":0.99,"reset_time":"2026-12-24T21:15:55Z"}]},
+          {"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.01,"reset_time":"2026-12-26T17:57:36Z"},
+                                                     {"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}
+        """#), at: now)
+        #expect(reading.meters.map(\.title) == ["Gemini · 5 год", "Gemini · тиждень", "Claude і GPT · 5 год", "Claude і GPT · тиждень"])
+        #expect(reading.headline(at: now)?.id == "gemini-weekly")
+        #expect(throws: SourceError.self) { try AntigravityParser.reading(json(#"{"status":"ERROR"}"#), at: now) }
+    }
+}
+
+@Suite struct CreditTests {
+    @Test func openRouterBalance() throws {
+        let reading = try OpenRouterParser.reading(json(#"{"data":{"total_credits":100.5,"total_usage":25.75}}"#), at: now)
+        #expect(reading.balances.map(\.amount) == [74.75])
+        let granted = try OpenRouterParser.reading(json(#"{"data":{"total_credits":10,"total_usage":4,"grant_credits":250,"grant_usage":100}}"#), at: now)
+        #expect(granted.balances.map(\.amount) == [6, 150])
+        #expect(throws: SourceError.self) { try OpenRouterParser.reading(json(#"{"error":{"code":401}}"#), at: now) }
+    }
+
+    @Test func elevenLabsCredits() throws {
+        let reading = try ElevenLabsParser.reading(json(#"{"tier":"starter","character_count":25000,"character_limit":100000,"next_character_count_reset_unix":1799500000,"status":"active"}"#), at: now)
+        #expect(reading.plan == "Starter")
+        #expect(reading.meters.first?.remaining == 0.75)
+        #expect(reading.meters.first?.detail == "75\u{00A0}000 з 100\u{00A0}000")
+    }
+
+    @Test func higgsfieldCredits() throws {
+        #expect(try HiggsfieldParser.reading(json(#"{"credits":412.5,"subscription_plan_type":"ultimate"}"#), at: now).balances.first?.amount == 412.5)
+        #expect(try HiggsfieldParser.reading(json(#"{"data":{"credits":"12"}}"#), at: now).balances.first?.amount == 12)
+        #expect(throws: SourceError.self) { try HiggsfieldParser.reading(json(#"{"error":"no workspace"}"#), at: now) }
+    }
+
+    @Test func miniMaxPacksKeepTheirExpiry() throws {
+        let reading = try MiniMaxParser.reading(json(#"""
+        {"wallets":[{"source":1,"total_credit":"1500","debit_credit":0,"sub_credits":[{"credit":"500","end_time":1798761600000},{"credit":1000,"end_time":"1830297600000"}]},
+                    {"source":2,"total_credit":20,"sub_credits":[]}],"migrate_end_time":0}
+        """#), at: now)
+        #expect(reading.balances.first?.amount == 1520)
+        #expect(reading.balances.first?.nextExpiry(after: now) == Grant(amount: 500, expiresAt: Date(timeIntervalSince1970: 1_798_761_600)))
+    }
+
+    @Test func claudeAPICountsThePromoOnce() throws {
+        let reading = try ClaudeAPIParser.reading(json(#"""
+        {"accounts":[{"id":"o1","name":"First","credits":{"amount":18725,"currency":"USD","balance":{"credits":{"amount_minor":18725,"exponent":2}},
+          "tranches":[{"remaining_amount_minor_units":6250,"expires_at":"2027-05-01T00:00:00Z"}],
+          "promo_tranches":[{"remaining_amount_minor_units":12475,"expires_at":"2026-12-27T00:00:00Z","program_id":"subscription_api_credit"}]}}]}
+        """#), at: now)
+        #expect(reading.balances.map(\.amount) == [187.25])
+        #expect(reading.balances.first?.title == nil)
+        #expect(reading.balances.first?.nextExpiry(after: now) == Grant(amount: 124.75, expiresAt: date("2026-12-27T00:00:00Z")))
+        #expect(throws: SourceError.self) { try ClaudeAPIParser.reading(json(#"{"accounts":[]}"#), at: now) }
+    }
+
+    @Test func openAIKeepsOrganizationsApart() throws {
+        let reading = try OpenAIParser.reading(json(#"""
+        {"accounts":[
+          {"id":"org-a","name":"First","grants":{"total_granted":100,"total_used":0,"total_available":100,"grants":{"data":[{"grant_amount":100,"used_amount":0,"expires_at":1799193600}]}}},
+          {"id":"org-b","name":"Second","grants":{"total_available":7.5,"grants":{"data":[{"grant_amount":10,"used_amount":10,"expires_at":1700000000},{"grant_amount":10,"used_amount":2.5,"expires_at":1817000000}]}}},
+          {"id":"org-c","name":"Empty","grants":{"total_available":0,"grants":{"data":[]}}}]}
+        """#), at: now)
+        #expect(reading.balances.map(\.title) == ["First", "Second"])
+        #expect(reading.balances.map(\.amount) == [100, 7.5])
+        #expect(reading.balances[1].grants.map(\.amount) == [7.5])
+    }
+
+    @Test func googleMoneyArrivesInPieces() throws {
+        func answer(_ benefits: String) throws -> Data {
+            let row = try JSONSerialization.data(withJSONObject: [["wrb.fr", "Ro0AYc", benefits, NSNull(), NSNull(), NSNull(), "generic"], ["di", 21]])
+            return json(")]}'\n\n\(row.count)\n") + row + json("\n25\n[[\"e\",4,null,null,150]]\n")
+        }
+        let claimed = #"[19,2,null,null,null,null,null,null,[1],[null,[1828224000,0],0,2,"",null,[["USD",100],["USD",87,500000000],"billingAccounts/x",5,1]]]"#
+        let unclaimed = "[19,2,null,null,null,null,null,null,[1],[null,null,0,2]]"
+        let reading = try GoogleCloudParser.reading(try answer("[[[3,1],\(claimed),\(unclaimed)]]"), at: now)
+        #expect(reading.balances.map(\.amount) == [87.5])
+        #expect(reading.balances.first?.nextExpiry(after: now)?.expiresAt == Date(timeIntervalSince1970: 1_828_224_000))
+        #expect(reading.notes.count == 1)
+        #expect(throws: SourceError.self) { try GoogleCloudParser.reading(try answer("[[[3,1]]]"), at: now) }
+        #expect(throws: SourceError.self) { try GoogleCloudParser.reading(json("<html>"), at: now) }
+    }
+}

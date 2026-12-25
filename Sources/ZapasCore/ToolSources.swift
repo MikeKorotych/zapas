@@ -1,0 +1,122 @@
+import Foundation
+
+/// The services' own command-line tools. They are already signed in, renew their sign-in themselves and never show
+/// it to the app.
+public enum ToolSource {
+    public static func read(_ service: ServiceID, now: @escaping () -> Date = Date.init) async throws -> Reading {
+        switch service {
+        case .claude: try await claude(now)
+        case .codex: try await codex(now)
+        case .grok: try await grok(now)
+        case .antigravity: try await antigravity(now)
+        case .higgsfield: try await higgsfield(now)
+        default: throw SourceError.notConnected
+        }
+    }
+
+    // MARK: Claude
+
+    /// Claude Code's control protocol, the one its SDK speaks. No prompt is sent, so no model runs and nothing is
+    /// spent. Hooks, MCP servers and settings stay out of it.
+    private static func claude(_ now: @escaping () -> Date) async throws -> Reading {
+        let arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+                         "--strict-mcp-config", "--mcp-config", #"{"mcpServers":{}}"#, "--setting-sources", "",
+                         "--settings", #"{"disableAllHooks":true}"#, "--tools", ""]
+        return try await ChildProcess.run(try find("claude"), arguments, timeout: 90) { child in
+            func ask(_ id: String, _ request: [String: Any]) throws -> Data {
+                try child.send(["type": "control_request", "request_id": id, "request": request])
+                let answer = try child.answer { $0["type"] as? String == "control_response" && ($0["response"] as? [String: Any])?["request_id"] as? String == id }
+                let response = answer["response"] as? [String: Any] ?? [:]
+                guard response["subtype"] as? String == "success", let body = response["response"] as? [String: Any] else {
+                    throw SourceError.failed("Claude Code не зрозумів запит. Можливо, його треба оновити")
+                }
+                return try JSONSerialization.data(withJSONObject: id == "hello" ? body["account"] ?? [:] : body)
+            }
+            let account = try ask("hello", ["subtype": "initialize"])
+            // Without this flag it also reads every transcript of the last week.
+            let usage = try ask("usage", ["subtype": "get_usage", "skip_behaviors": true])
+            return try ClaudeParser.reading(usage: usage, account: account, at: now())
+        }
+    }
+
+    // MARK: Codex and Grok
+
+    private static func codex(_ now: @escaping () -> Date) async throws -> Reading {
+        let tool = try find("codex")
+        return try await ChildProcess.run(nativeCodex(behind: tool) ?? tool, ["app-server"], timeout: 60) { child in
+            _ = try call(child, 1, "initialize", ["clientInfo": ["name": "zapas", "title": "Zapas", "version": "1.0"]])
+            try child.send(["method": "initialized"])
+            return try CodexParser.reading(try call(child, 2, "account/rateLimits/read", nil), at: now())
+        }
+    }
+
+    private static func grok(_ now: @escaping () -> Date) async throws -> Reading {
+        try await ChildProcess.run(try find("grok"), ["agent", "stdio"], timeout: 60) { child in
+            _ = try call(child, 1, "initialize", ["protocolVersion": 1, "clientCapabilities": [String: Any]()])
+            return try GrokParser.reading(try call(child, 2, "_x.ai/billing", [:]), at: now())
+        }
+    }
+
+    /// One JSON-RPC call: the `result`, or the error as something to show.
+    private static func call(_ child: ChildProcess, _ id: Int, _ method: String, _ params: [String: Any]?) throws -> Data {
+        var message: [String: Any] = ["jsonrpc": "2.0", "id": id, "method": method]
+        message["params"] = params
+        try child.send(message)
+        let answer = try child.answer { $0["id"] as? Int == id && $0["method"] == nil }
+        if let error = answer["error"] as? [String: Any] {
+            // Grok keeps the reason in `data`.
+            let words = [error["message"], error["data"]].compactMap { $0 as? String }.joined(separator: " ")
+            throw child.meaning(of: words) ?? SourceError.failed("\(child.name) відмовив на запит про ліміти")
+        }
+        return try JSONSerialization.data(withJSONObject: answer["result"] ?? [String: Any](), options: [.fragmentsAllowed])
+    }
+
+    // MARK: Antigravity and Higgsfield
+
+    /// The first run after a while takes half a minute.
+    private static func antigravity(_ now: @escaping () -> Date) async throws -> Reading {
+        let output = try await ChildProcess.run(try find("agy"), ["--log-file", "/dev/null", "usage", "--json"], timeout: 120) { try $0.wholeOutput() }
+        guard !output.isEmpty else { throw SourceError.signedOut("Antigravity мовчить. Перевірте вхід: agy") }
+        return try AntigravityParser.reading(output, at: now())
+    }
+
+    /// It looks for a chosen workspace before it looks for a sign-in, so that complaint may mean both.
+    private static func higgsfield(_ now: @escaping () -> Date) async throws -> Reading {
+        guard let tool = try? find("higgsfield") else { throw SourceError.notConnected }
+        let output = try await ChildProcess.run(tool, ["account", "status", "--json"], timeout: 60) { child in
+            let output = try child.wholeOutput()
+            guard !output.isEmpty else {
+                throw SourceError.signedOut(child.complaint.contains("workspace") ? "Увійдіть і виберіть робочий простір" : "Увійдіть у Терміналі")
+            }
+            return output
+        }
+        return try HiggsfieldParser.reading(output, at: now())
+    }
+
+    // MARK: Finding
+
+    static func find(_ name: String) throws -> URL {
+        let home = NSHomeDirectory()
+        let folders = ["/opt/homebrew/bin", "\(home)/.local/bin", "\(home)/.\(name)/bin", "/usr/local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin"]
+        guard let path = folders.map({ "\($0)/\(name)" }).first(where: FileManager.default.isExecutableFile) else { throw SourceError.notInstalled(name) }
+        return URL(filePath: path)
+    }
+
+    public static func isInstalled(_ name: String) -> Bool { (try? find(name)) != nil }
+
+    /// npm puts a Node script in front of Codex. Started directly, the program itself needs no Node and quits as soon
+    /// as it is asked to.
+    static func nativeCodex(behind tool: URL) -> URL? {
+        let package = tool.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
+        let modules = package.appending(path: "node_modules/@openai")
+        let platform = (try? FileManager.default.contentsOfDirectory(at: modules, includingPropertiesForKeys: nil))?.first { $0.lastPathComponent.hasPrefix("codex-darwin") }
+        for root in [platform, package].compactMap({ $0?.appending(path: "vendor") }) {
+            for target in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+                for path in ["bin/codex", "codex/codex"] where FileManager.default.isExecutableFile(atPath: target.appending(path: path).path) {
+                    return target.appending(path: path)
+                }
+            }
+        }
+        return nil
+    }
+}

@@ -1,0 +1,219 @@
+import Foundation
+
+/// Every account the app watches. The order here is the order on the screen.
+public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
+    case claude, codex, antigravity, grok
+    case claudeAPI, openAI, googleCloud, openRouter
+    case elevenLabs, higgsfield, miniMax
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        case .grok: "Grok"
+        case .claudeAPI: "Claude API"
+        case .openAI: "OpenAI API"
+        case .googleCloud: "Google Cloud"
+        case .openRouter: "OpenRouter"
+        case .elevenLabs: "ElevenLabs"
+        case .higgsfield: "Higgsfield"
+        case .miniMax: "MiniMax Design"
+        }
+    }
+
+    public var group: ServiceGroup {
+        switch self {
+        case .claude, .codex, .antigravity, .grok: .subscription
+        case .claudeAPI, .openAI, .googleCloud, .openRouter: .credits
+        case .elevenLabs, .higgsfield, .miniMax: .studio
+        }
+    }
+
+    public var connection: Connection {
+        switch self {
+        case .claude, .codex, .antigravity, .grok, .higgsfield: .cli
+        case .openRouter, .elevenLabs: .key
+        case .claudeAPI, .openAI, .googleCloud, .miniMax: .web
+        }
+    }
+
+    /// The four that are always in the menu bar.
+    public static let menuBar: [ServiceID] = allCases.filter { $0.group == .subscription }
+}
+
+public enum ServiceGroup: String, CaseIterable, Sendable {
+    case subscription, credits, studio
+}
+
+/// How the app gets the numbers of a service.
+public enum Connection: Sendable {
+    /// The service's own command-line tool, already signed in. The app never sees its token.
+    case cli
+    /// An API key, kept in the Keychain.
+    case key
+    /// The service's own website, in a separate window with its own cookies.
+    case web
+}
+
+/// One limit window. Always what is *left*, whatever the service reports.
+public struct Meter: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    /// 0...1
+    public var remaining: Double
+    public var resetsAt: Date?
+    /// Whether running out of this one stops the whole service. Only these compete for the menu bar.
+    public var isHeadline: Bool
+    public var detail: String?
+
+    public init(id: String, title: String, remaining: Double, resetsAt: Date? = nil, isHeadline: Bool, detail: String? = nil) {
+        self.id = id
+        self.title = title
+        self.remaining = min(1, max(0, remaining))
+        self.resetsAt = resetsAt
+        self.isHeadline = isHeadline
+        self.detail = detail
+    }
+
+    /// The window has already started over, so the number describes the previous one.
+    public func isOver(at now: Date) -> Bool {
+        resetsAt.map { $0 <= now } ?? false
+    }
+}
+
+public enum Unit: Codable, Equatable, Sendable {
+    case money(String)
+    case credits
+}
+
+/// A part of a balance with its own expiry.
+public struct Grant: Codable, Equatable, Sendable {
+    public var amount: Double
+    public var expiresAt: Date?
+
+    public init(amount: Double, expiresAt: Date?) {
+        self.amount = amount
+        self.expiresAt = expiresAt
+    }
+}
+
+public struct Balance: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    /// Which account it is, when the service has several.
+    public var title: String?
+    public var amount: Double
+    public var unit: Unit
+    /// What the credits are worth in dollars, when that is known.
+    public var worth: Double?
+    /// The parts that expire. Their sum may be less than `amount`: the rest has no term.
+    public var grants: [Grant]
+    /// When a part of this sum burned after it had been read. Set by `settled`, never saved.
+    public var burnedAt: Date?
+
+    public init(id: String, title: String? = nil, amount: Double, unit: Unit, worth: Double? = nil, grants: [Grant] = []) {
+        self.id = id
+        self.title = title
+        self.amount = amount
+        self.unit = unit
+        self.worth = worth
+        self.grants = grants
+    }
+
+    /// What burns first: everything that expires on the nearest day.
+    public func nextExpiry(after now: Date) -> Grant? {
+        let live = grants.filter { $0.amount > 0 && ($0.expiresAt ?? .distantPast) > now }
+        guard let first = live.compactMap(\.expiresAt).min() else { return nil }
+        let sameDay = live.filter { $0.expiresAt!.timeIntervalSince(first) < 86_400 }
+        return Grant(amount: min(amount, sameDay.reduce(0) { $0 + $1.amount }), expiresAt: first)
+    }
+
+    /// What is left of it now. Only what burned after the reading is taken away: the service itself has already left
+    /// out everything older.
+    public func settled(readAt: Date, now: Date) -> Balance {
+        let burned = grants.filter { grant in grant.expiresAt.map { $0 > readAt && $0 <= now } ?? false }
+        guard amount > 0, !burned.isEmpty else { return self }
+        var rest = self
+        rest.amount = max(0, amount - burned.reduce(0) { $0 + $1.amount })
+        rest.worth = worth.map { $0 * rest.amount / amount }
+        rest.grants.removeAll(where: burned.contains)
+        rest.burnedAt = burned.compactMap(\.expiresAt).max()
+        return rest
+    }
+}
+
+/// What a service said the last time it answered.
+public struct Reading: Codable, Equatable, Sendable {
+    public var takenAt: Date
+    public var plan: String?
+    public var meters: [Meter]
+    public var balances: [Balance]
+    /// Short facts that fit neither a meter nor a balance.
+    public var notes: [String]
+
+    public init(takenAt: Date, plan: String? = nil, meters: [Meter] = [], balances: [Balance] = [], notes: [String] = []) {
+        self.takenAt = takenAt
+        self.plan = plan
+        self.meters = meters
+        self.balances = balances
+        self.notes = notes
+    }
+
+    /// The tightest window that can stop the whole service, or nothing when every such window has started over.
+    public func headline(at now: Date) -> Meter? {
+        meters.filter { $0.isHeadline && !$0.isOver(at: now) }.min { $0.remaining < $1.remaining }
+    }
+}
+
+/// A balance typed in by hand: the fallback for accounts the app cannot read itself.
+public struct ManualBalance: Codable, Equatable, Sendable, Identifiable {
+    public var id: UUID
+    public var service: ServiceID
+    public var title: String
+    public var amount: Double
+    public var currency: String
+    public var expiresAt: Date?
+    public var asOf: Date
+
+    public init(id: UUID = UUID(), service: ServiceID, title: String = "", amount: Double, currency: String = "USD", expiresAt: Date? = nil, asOf: Date) {
+        self.id = id
+        self.service = service
+        self.title = title
+        self.amount = amount
+        self.currency = currency
+        self.expiresAt = expiresAt
+        self.asOf = asOf
+    }
+
+    /// The studios count in credits, everyone else in money.
+    public var unit: Unit { service.group == .studio ? .credits : .money(currency) }
+
+    public var balance: Balance {
+        Balance(id: id.uuidString, title: title.isEmpty ? nil : title, amount: amount, unit: unit,
+                grants: expiresAt.map { [Grant(amount: amount, expiresAt: $0)] } ?? [])
+    }
+}
+
+/// Why a service did not answer. The text is what the panel shows.
+public enum SourceError: Error, Equatable, Sendable {
+    /// No key or no sign-in yet: not a failure, the panel offers to connect.
+    case notConnected
+    case notInstalled(String)
+    case signedOut(String)
+    case rateLimited(until: Date?)
+    case unreadable(String)
+    case failed(String)
+
+    public var message: String {
+        switch self {
+        case .notConnected: "Не підключено"
+        case .notInstalled(let tool): "Не знайдено програму \(tool)"
+        case .signedOut(let hint): hint
+        case .rateLimited: "Сервіс просить зачекати"
+        case .unreadable(let what): "Незнайома відповідь: \(what)"
+        case .failed(let why): why
+        }
+    }
+}
