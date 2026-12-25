@@ -46,3 +46,15 @@ struct ServiceIcon: View {
         Image(nsImage: service.icon).resizable().renderingMode(.template).scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
     }
 }
+
+/// The code is open, and a star helps others find it.
+enum Project {
+    static let url = URL(string: "https://github.com/MikeKorotych/zapas")!
+
+    @MainActor static let mark: NSImage = {
+        let image = Bundle.main.url(forResource: "github", withExtension: "svg", subdirectory: "icons").flatMap(NSImage.init(contentsOf:))
+            ?? NSImage(systemSymbolName: "star", accessibilityDescription: nil)!
+        image.isTemplate = true
+        return image
+    }()
+}

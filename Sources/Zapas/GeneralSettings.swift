@@ -56,7 +56,7 @@ struct GeneralSettings: View {
             }
             Section {
                 LabeledContent("Версія", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
-                LabeledContent("Код") { Link("github.com/MikeKorotych/zapas", destination: URL(string: "https://github.com/MikeKorotych/zapas")!) }
+                LabeledContent("Код") { Link("github.com/MikeKorotych/zapas", destination: Project.url) }
             }
         }
         .formStyle(.grouped).toggleStyle(.checkbox)

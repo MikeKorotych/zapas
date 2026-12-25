@@ -24,7 +24,7 @@ The script signs the app with the first certificate it finds (Developer ID, then
 
 ## Settings
 
-The gear button on the panel opens «Налаштування…» and «Вийти». Settings have four tabs: «Панель» (Panel), «Рядок меню» (Menu bar), «Сервіси» (Services) and «Загальні» (General). On the Panel tab you can hide, reorder and switch the look of the four blocks, or right-click a block on the panel itself. Hiding a block only stops drawing it, so its services still update, warn and stay in the menu bar; switching a service off on the Services tab removes it everywhere while keeping its key or sign-in.
+The GitHub button on the panel leads here, to the repository. The gear button opens «Налаштування…» and «Вийти». Settings have four tabs: «Панель» (Panel), «Рядок меню» (Menu bar), «Сервіси» (Services) and «Загальні» (General). On the Panel tab you can hide, reorder and switch the look of the four blocks, or right-click a block on the panel itself. Hiding a block only stops drawing it, so its services still update, warn and stay in the menu bar; switching a service off on the Services tab removes it everywhere while keeping its key or sign-in.
 
 <img src="docs/settings.png" width="700" alt="The settings window with made-up data">
 
@@ -59,4 +59,4 @@ swift test
 ~/Applications/Запас.app/Contents/MacOS/Zapas --panel --demo
 ```
 
-Code: [MIT](LICENSE). Service icons come from [CodexBar](https://github.com/steipete/CodexBar), also MIT: [NOTICE](NOTICE). The names and marks belong to the services. This project is not affiliated with any of them.
+Code: [MIT](LICENSE). Service icons come from [CodexBar](https://github.com/steipete/CodexBar), and the GitHub mark from [Octicons](https://github.com/primer/octicons), also MIT: [NOTICE](NOTICE). The names and marks belong to the services. This project is not affiliated with any of them.

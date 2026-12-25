@@ -50,6 +50,7 @@ struct PanelContent: View {
 private struct PanelHeader: View {
     @ObservedObject var store: Store
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         HStack(spacing: 8) {
@@ -61,6 +62,12 @@ private struct PanelHeader: View {
                 .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut("r").help(hint)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Оновити").accessibilityValue(age).accessibilityAddTraits(.isButton)
                 .accessibilityAction { store.refresh(.byHand) }
+            Button { openURL(Project.url) } label: {
+                Image(systemName: "gearshape").hidden().overlay { Image(nsImage: Project.mark).resizable().scaledToFit() }
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).help("Код на GitHub. Сподобалося – поставте зірочку")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Запас на GitHub").accessibilityAddTraits(.isButton)
+            .accessibilityAction { openURL(Project.url) }
             Menu("Меню", systemImage: "gearshape") { menu }
                 .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.glass).buttonBorderShape(.circle).menuIndicator(.hidden).fixedSize()
                 // A menu with only a picture for a label is missing from the accessibility tree.
@@ -83,7 +90,7 @@ private struct PanelHeader: View {
     }
 }
 
-/// The arrow or the spinner in the space of the gear, so that both buttons are the same circle and nothing jumps.
+/// The arrow or the spinner in the space of the gear, so that all the buttons are the same circle and nothing jumps.
 private struct RefreshLabel: LabelStyle {
     let isRefreshing: Bool
 
