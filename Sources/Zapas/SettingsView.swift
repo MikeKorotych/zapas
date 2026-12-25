@@ -46,42 +46,41 @@ private struct PanelSettings: View {
     @ObservedObject var store: Store
     @StateObject private var order = DragOrder<Block>()
     @State private var height: CGFloat = 800
+    private static let previewWidth: CGFloat = 330
 
     var body: some View {
         // The whole panel is always in sight, so a very tall one is a little smaller.
         let scale = min(0.66, 520 / height)
-        HStack(alignment: .top, spacing: 0) {
-            // Nothing scrolls on either side. It is a scroll view only because the toolbar puts its shade over those,
-            // and next to the form a half of the toolbar would stay without it.
-            ScrollView {
-                PanelContent(store: store)
-                    .disabled(true).allowsHitTesting(false).accessibilityHidden(true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                    .scaleEffect(scale, anchor: .topLeading)
-                    .frame(width: PanelContent.width * scale, height: height * scale, alignment: .topLeading)
-                    .background(.background, in: .rect(cornerRadius: 12))
-                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
-                    .frame(maxWidth: .infinity).padding(.top, 20)
+        Form {
+            Section {
+                ForEach(store.arrangement.items) { BlockRow(store: store, item: $0, order: order).row($0.block, in: order) }
+            } footer: {
+                Text("""
+                Схований блок лише не видно: його сервіси далі оновлюються, тож попередження в «Увазі» й числа в рядку меню лишаються. \
+                Щоб сервіс зник звідусіль, вимкніть його на вкладці «Сервіси».
+                """)
             }
-            .scrollDisabled(true).frame(width: 330)
-            Form {
-                Section {
-                    ForEach(store.arrangement.items) { BlockRow(store: store, item: $0, order: order).row($0.block, in: order) }
-                } footer: {
-                    Text("""
-                    Схований блок лише не видно: його сервіси далі оновлюються, тож попередження в «Увазі» й числа в рядку меню лишаються. \
-                    Щоб сервіс зник звідусіль, вимкніть його на вкладці «Сервіси».
-                    """)
-                }
-                Section {
-                    HStack {
-                        Text("Вигляд блока можна змінити й на самій панелі: клацніть його правою кнопкою.").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Початковий вигляд") { store.arrangement.resetPanel() }.disabled(store.arrangement.isPanelUntouched)
-                    }
+            Section {
+                HStack {
+                    Text("Вигляд блока можна змінити й на самій панелі: клацніть його правою кнопкою.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Початковий вигляд") { store.arrangement.resetPanel() }.disabled(store.arrangement.isPanelUntouched)
                 }
             }
-            .formStyle(.grouped).scrollDisabled(true)
+        }
+        .formStyle(.grouped).scrollDisabled(true)
+        // The form takes the whole width and the panel lies over its margin: the toolbar is shaded above every scroll view
+        // on its own, so two of them side by side would split it in the middle.
+        .contentMargins(.leading, Self.previewWidth, for: .scrollContent)
+        .overlay(alignment: .topLeading) {
+            PanelContent(store: store)
+                .disabled(true).allowsHitTesting(false).accessibilityHidden(true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: PanelContent.width * scale, height: height * scale, alignment: .topLeading)
+                .background(.background, in: .rect(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
+                .frame(width: Self.previewWidth).padding(.top, 20)
         }
         .frame(width: 800, height: 560, alignment: .top)
     }
