@@ -1,4 +1,8 @@
+<img src="docs/icon.png" width="128" alt="Zapas icon">
+
 # Запас (Zapas)
+
+[![Tests](https://github.com/MikeKorotych/zapas/actions/workflows/tests.yml/badge.svg)](https://github.com/MikeKorotych/zapas/actions/workflows/tests.yml) [![Release](https://img.shields.io/github/v/release/MikeKorotych/zapas)](https://github.com/MikeKorotych/zapas/releases/latest)
 
 [Українською, докладніше](README.uk.md)
 
