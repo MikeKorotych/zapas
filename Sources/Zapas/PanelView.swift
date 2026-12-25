@@ -54,25 +54,13 @@ private struct PanelHeader: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("Запас").font(.headline)
-            Text("скільки лишилося").font(.callout).foregroundStyle(Theme.quiet)
+            Text(store.isOnline ? "скільки лишилося" : "немає інтернету").font(.callout).foregroundStyle(Theme.quiet)
             Spacer()
-            Button { store.refresh(.byHand) } label: {
-                HStack(spacing: 5) {
-                    if !store.isOnline {
-                        Image(systemName: "wifi.slash")
-                        Text("Немає інтернету")
-                    } else if store.refreshing.isEmpty {
-                        Image(systemName: "arrow.clockwise")
-                        Text(store.updatedAt.map { Format.age($0, now: store.now) } ?? "Оновити").monospacedDigit()
-                    } else {
-                        ProgressView().controlSize(.mini)
-                        Text("Оновлюю…")
-                    }
-                }
-            }
-            .buttonStyle(.glass).buttonBorderShape(.capsule).font(.caption).keyboardShortcut("r").help("Оновити зараз (⌘R)")
-            .accessibilityElement(children: .ignore).accessibilityLabel("Оновити").accessibilityAddTraits(.isButton)
-            .accessibilityAction { store.refresh(.byHand) }
+            Button("Оновити", systemImage: "arrow.clockwise") { store.refresh(.byHand) }
+                .labelStyle(RefreshLabel(isRefreshing: !store.refreshing.isEmpty))
+                .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut("r").help(hint)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Оновити").accessibilityValue(age).accessibilityAddTraits(.isButton)
+                .accessibilityAction { store.refresh(.byHand) }
             Menu("Меню", systemImage: "gearshape") { menu }
                 .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.glass).buttonBorderShape(.circle).menuIndicator(.hidden).fixedSize()
                 // A menu with only a picture for a label is missing from the accessibility tree.
@@ -81,10 +69,28 @@ private struct PanelHeader: View {
         .focusEffectDisabled()
     }
 
+    private var age: String {
+        store.refreshing.isEmpty ? store.updatedAt.map { "Оновлено \(Format.age($0, now: store.now))" } ?? "" : "Оновлюю…"
+    }
+
+    /// The button is only a picture, so the time of the last answer is here.
+    private var hint: String { (age.isEmpty ? "" : age + "\n") + "Оновити зараз (⌘R)" }
+
     @ViewBuilder private var menu: some View {
         Button("Налаштування…") { store.openSettings(at: .panel, with: openSettings) }.keyboardShortcut(",")
         Divider()
         Button("Вийти") { NSApp.terminate(nil) }
+    }
+}
+
+/// The arrow or the spinner in the space of the gear, so that both buttons are the same circle and nothing jumps.
+private struct RefreshLabel: LabelStyle {
+    let isRefreshing: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Image(systemName: "gearshape").hidden().overlay {
+            if isRefreshing { ProgressView().controlSize(.mini) } else { configuration.icon }
+        }
     }
 }
 
