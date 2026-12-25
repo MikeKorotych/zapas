@@ -91,7 +91,7 @@ struct MeterRow<Title: View>: View {
         .help([store.resetHelp(meter), warning == nil ? nil : store.trouble(service)?.help].compactMap { $0 }.joined(separator: "\n"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(service.name), \(meter.title)")
-        .accessibilityValue(isOver ? "оновився, чекаю нових даних" : "лишилося \(Format.percent(meter.remaining)), \(store.resetHelp(meter))")
+        .accessibilityValue(isOver ? t("оновився, чекаю нових даних", "reset, waiting for new numbers") : t("лишилося \(Format.percent(meter.remaining)), \(store.resetHelp(meter))", "\(Format.percent(meter.remaining)) left, \(store.resetHelp(meter))"))
     }
 }
 
@@ -127,7 +127,7 @@ struct BalanceRow: View {
             ServiceIcon(service: service).frame(width: Column.icon)
             Text(service.group == .subscription ? walletName : service.name)
             if let detail { Text(detail).foregroundStyle(Theme.quiet).truncationMode(.middle) }
-            if isTyped { Image(systemName: "pencil").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("внесено вручну") }
+            if isTyped { Image(systemName: "pencil").font(.caption2).foregroundStyle(.secondary).accessibilityLabel(t("внесено вручну", "typed in by hand")) }
             Spacer(minLength: 4)
             Text(balance.shortSum).fontWeight(.semibold).foregroundStyle(balance.amount > 0 ? Color.primary : Theme.quiet).layoutPriority(1)
             Text(store.termText(balance)).font(.caption).foregroundStyle(store.burnsSoon(expiry) ? Theme.warning : Theme.quiet)
@@ -139,7 +139,7 @@ struct BalanceRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var walletName: String { service == .grok ? "xAI API" : "\(service.name), кредити" }
+    private var walletName: String { service == .grok ? "xAI API" : t("\(service.name), кредити", "\(service.name), credits") }
 
     /// Which account it is, or how many credits stand behind the dollars.
     private var detail: String? {
@@ -151,7 +151,7 @@ extension Balance {
     /// "$12,50", "≈ $96,00" for credits with a known price, "1 520 кр."
     var shortSum: String {
         if let worth { return "≈ \(Format.money(worth, "USD"))" }
-        return unit == .credits ? "\(Format.amount(self)) кр." : Format.amount(self)
+        return unit == .credits ? t("\(Format.amount(self)) кр.", "\(Format.amount(self)) cr.") : Format.amount(self)
     }
 }
 
@@ -175,7 +175,7 @@ struct ConnectRow: View {
                 if hasNumbers, let problem = record.problem { Text(problem).font(.caption).foregroundStyle(Theme.warning) }
                 Spacer()
                 if store.refreshing.contains(service) {
-                    Text("Чекаю на відповідь…").font(.caption).foregroundStyle(Theme.quiet)
+                    Text(t("Чекаю на відповідь…", "Waiting for an answer…")).font(.caption).foregroundStyle(Theme.quiet)
                 } else {
                     if !hasNumbers, let problem = record.problem { Text(problem).font(.caption).foregroundStyle(Theme.warning) }
                     ConnectButton(store: store, service: service)
@@ -199,7 +199,7 @@ struct ConnectButton: View {
     }
 
     private var action: String {
-        if service.connection == .web, store.snapshot[service].needsSignIn { return "Увійти" }
-        return store.isConnected(service) ? "Перевірити" : "Підключити"
+        if service.connection == .web, store.snapshot[service].needsSignIn { return t("Увійти", "Sign in") }
+        return store.isConnected(service) ? t("Перевірити", "Check") : t("Підключити", "Connect")
     }
 }

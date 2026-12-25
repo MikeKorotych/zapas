@@ -1,4 +1,5 @@
 import SwiftUI
+import ZapasCore
 
 /// Lets the rows of a list change places. A row is taken by its handle, and the others step aside while it moves, so
 /// there is nothing to drop.
@@ -44,10 +45,10 @@ struct DragHandle<ID: Hashable>: View {
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { order.drag(id, to: $0.location.y, among: ids, move: move) }
                 .onEnded { _ in withAnimation { order.taken = nil } })
-            .help("Перетягніть, щоб змінити порядок")
+            .help(t("Перетягніть, щоб змінити порядок", "Drag to change the order"))
             .accessibilityRepresentation {
-                Stepper("Порядок: \(name)", onIncrement: index > 0 ? { step(to: index - 1) } : nil, onDecrement: index + 1 < ids.count ? { step(to: index + 1) } : nil)
-                    .accessibilityValue("\(index + 1) з \(ids.count)")
+                Stepper(t("Порядок: \(name)", "Order: \(name)"), onIncrement: index > 0 ? { step(to: index - 1) } : nil, onDecrement: index + 1 < ids.count ? { step(to: index + 1) } : nil)
+                    .accessibilityValue(t("\(index + 1) з \(ids.count)", "\(index + 1) of \(ids.count)"))
             }
     }
 

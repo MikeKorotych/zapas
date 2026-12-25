@@ -8,10 +8,10 @@ public enum Block: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .attention: "Увага"
-        case .subscriptions: "Підписки"
-        case .credits: "Кредити API"
-        case .studios: "Студії"
+        case .attention: t("Увага", "Attention")
+        case .subscriptions: t("Підписки", "Subscriptions")
+        case .credits: t("Кредити API", "API credits")
+        case .studios: t("Студії", "Studios")
         }
     }
 
@@ -50,14 +50,14 @@ public enum BlockStyle: String, Codable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .card: "Усі"
-        case .line: "Найближче"
-        case .bars: "Усі ліміти"
-        case .rings: "Кільця"
-        case .rows: "Рядки"
-        case .list: "Список"
-        case .total: "Підсумок"
-        case .tiles: "Поруч"
+        case .card: t("Усі", "All")
+        case .line: t("Найближче", "The nearest")
+        case .bars: t("Усі ліміти", "All limits")
+        case .rings: t("Кільця", "Rings")
+        case .rows: t("Рядки", "Rows")
+        case .list: t("Список", "List")
+        case .total: t("Підсумок", "Total")
+        case .tiles: t("Поруч", "Side by side")
         }
     }
 }
@@ -70,10 +70,10 @@ public enum BarStyle: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .twoRows: "Числа у два рядки"
-        case .oneRow: "Числа в один рядок"
-        case .tightest: "Лише найменше число"
-        case .levels: "Рівні без чисел"
+        case .twoRows: t("Числа у два рядки", "Numbers in two rows")
+        case .oneRow: t("Числа в один рядок", "Numbers in one row")
+        case .tightest: t("Лише найменше число", "Only the lowest number")
+        case .levels: t("Рівні без чисел", "Levels without numbers")
         }
     }
 }

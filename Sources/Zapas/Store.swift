@@ -41,6 +41,15 @@ final class Store: ObservableObject {
             }
         }
     }
+    /// `nil` follows the Mac.
+    @Published var language = Language.choice {
+        didSet {
+            Language.choice = language
+            snapshot = isDemo ? .demo : snapshot.relabelled()
+            // What went wrong is told in the words of the last answer, so they are asked again.
+            refresh(.byHand)
+        }
+    }
     @Published var settingsTab = SettingsTab.panel
     let notifier = Notifier()
 
@@ -52,7 +61,7 @@ final class Store: ObservableObject {
     private var told: [Notice] { didSet { Self.save(told, Self.toldKey) } }
 
     init() {
-        snapshot = isDemo ? .demo : Storage.load()
+        snapshot = isDemo ? .demo : Storage.load().relabelled()
         arrangement = Self.savedArrangement()
         refreshRate = Self.saved(Self.refreshRateKey) ?? .usual
         notices = Self.saved(Self.noticesKey) ?? NoticeSettings()
@@ -179,7 +188,7 @@ final class Store: ObservableObject {
         do {
             accept(try await Source.read(service), from: service)
         } catch {
-            refuse(error as? SourceError ?? .failed("Не вдалося оновити"), from: service)
+            refuse(error as? SourceError ?? .failed(t("Не вдалося оновити", "Could not update")), from: service)
         }
     }
 

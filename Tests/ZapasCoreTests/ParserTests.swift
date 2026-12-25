@@ -8,7 +8,7 @@ private func json(_ text: String) -> Data { Data(text.utf8) }
 private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 private let now = date("2026-12-24T16:00:00Z")
 
-@Suite struct SubscriptionTests {
+@Suite(.inUkrainian) struct SubscriptionTests {
     private func claude(_ limits: String, available: Bool = true) throws -> Reading {
         try ClaudeParser.reading(usage: json(#"{"subscription_type":"max","rate_limits_available":\#(available),"rate_limits":\#(limits)}"#),
                                  account: json(#"{"subscriptionType":"Claude Ultra"}"#), at: now)
@@ -123,7 +123,7 @@ private let now = date("2026-12-24T16:00:00Z")
     }
 }
 
-@Suite struct CreditTests {
+@Suite(.inUkrainian) struct CreditTests {
     @Test func openRouterBalance() throws {
         let reading = try OpenRouterParser.reading(json(#"{"data":{"total_credits":100.5,"total_usage":25.75}}"#), at: now)
         #expect(reading.balances.map(\.amount) == [74.75])

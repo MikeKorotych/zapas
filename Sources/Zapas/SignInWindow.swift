@@ -44,7 +44,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
             }
         })
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Вхід: \(site.service.name)"
+        window.title = t("Вхід: \(site.service.name)", "Sign in: \(site.service.name)")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = NSHostingView(rootView: SignInView(model: self))
@@ -139,20 +139,20 @@ private struct SignInView: View {
             HStack(spacing: 10) {
                 Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
                 Text(model.host).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).layoutPriority(1)
-                if let problem = model.isWrongLink ? "Скопіюйте в листі посилання на \(model.page.site.domains[0])" : model.problem {
+                if let problem = model.isWrongLink ? t("Скопіюйте в листі посилання на \(model.page.site.domains[0])", "Copy the link to \(model.page.site.domains[0]) from the email") : model.problem {
                     Text(problem).font(.callout).foregroundStyle(Theme.warning).lineLimit(1).help(problem)
                 }
                 Spacer()
-                Button("Вставити посилання з листа") { model.pasteLink() }
-                    .help("Скопіюйте в листі посилання для входу й натисніть: воно відкриється тут, а не в браузері")
-                Button("Спочатку") { model.startOver() }
+                Button(t("Вставити посилання з листа", "Paste the link from the email")) { model.pasteLink() }
+                    .help(t("Скопіюйте в листі посилання для входу й натисніть: воно відкриється тут, а не в браузері", "Copy the sign-in link from the email and click: it opens here and not in the browser"))
+                Button(t("Спочатку", "Start over")) { model.startOver() }
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
             Divider()
             ZStack {
                 WebViewHost(webView: model.page.webView)
                 if model.stage == .done {
-                    Label("Підключено", systemImage: "checkmark.circle.fill")
+                    Label(t("Підключено", "Connected"), systemImage: "checkmark.circle.fill")
                         .font(.title2.weight(.semibold)).foregroundStyle(Theme.plenty)
                         .padding(.horizontal, 26).padding(.vertical, 18)
                         .glassEffect(.regular, in: .capsule)

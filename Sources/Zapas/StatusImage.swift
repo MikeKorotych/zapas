@@ -44,7 +44,7 @@ enum StatusImage {
             }
         }
         image.isTemplate = true
-        image.accessibilityDescription = items.isEmpty ? "Запас" : spoken(style == .tightest ? [tightest(items)] : items)
+        image.accessibilityDescription = items.isEmpty ? t("Запас", "Zapas") : spoken(style == .tightest ? [tightest(items)] : items)
         ready[style] = (items, image)
         return image
     }
@@ -123,10 +123,10 @@ enum StatusImage {
     }
 
     private static func spoken(_ items: [Item]) -> String {
-        "Запас: " + items.map { item in
+        t("Запас: ", "Zapas: ") + items.map { item in
             "\(item.service.name) " + item.values.map { value in
                 switch value {
-                case .limit(let remaining): remaining.map(Format.percent) ?? "невідомо"
+                case .limit(let remaining): remaining.map(Format.percent) ?? t("невідомо", "unknown")
                 case .text(let text): text
                 }
             }

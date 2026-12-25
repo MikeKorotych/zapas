@@ -6,20 +6,20 @@ struct ZapasApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PanelView(store: store)
+            PanelView(store: store).id(store.language)
         } label: {
             MenuBarLabel(store: store)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(store: store).modifier(InTheDock()).preferredColorScheme(Self.scheme)
+            SettingsView(store: store).id(store.language).modifier(InTheDock()).preferredColorScheme(Self.scheme)
         }
 
         // The same panel for a click on a notification: SwiftUI cannot open the one of the menu bar item, and macOS may
         // have hidden the item itself. `--panel [--demo] [--arrangement '{…}'] [--light] [--offline]` opens it too, for screenshots.
-        Window("Запас", id: "panel") {
-            PanelView(store: store).modifier(InTheDock()).preferredColorScheme(Self.scheme)
+        Window(t("Запас", "Zapas"), id: "panel") {
+            PanelView(store: store).id(store.language).modifier(InTheDock()).preferredColorScheme(Self.scheme)
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
@@ -37,7 +37,7 @@ private struct MenuBarLabel: View {
     var body: some View {
         let image = StatusImage.make(StatusImage.items(store), style: store.arrangement.barStyle)
         Image(nsImage: image)
-            .accessibilityLabel(image.accessibilityDescription ?? "Запас")
+            .accessibilityLabel(image.accessibilityDescription ?? t("Запас", "Zapas"))
             .onAppear {
                 store.notifier.openPanel = { openWindow(id: "panel") }
                 let arguments = CommandLine.arguments

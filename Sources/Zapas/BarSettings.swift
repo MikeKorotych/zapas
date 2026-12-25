@@ -12,24 +12,27 @@ struct BarSettings: View {
         let items = StatusImage.items(store), services = store.arrangement.watched(.subscription)
         Form {
             Section {
-                Picker("Вигляд", selection: $store.arrangement.barStyle) {
+                Picker(t("Вигляд", "Look"), selection: $store.arrangement.barStyle) {
                     ForEach(BarStyle.allCases) { style in
                         let image = StatusImage.make(items, style: style)
                         HStack(spacing: 10) {
                             Text(style.title)
                             Spacer()
                             Image(nsImage: image)
-                            Text("\(Int(image.size.width + Self.sides)) пт").font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+                            Text(t("\(Int(image.size.width + Self.sides)) пт", "\(Int(image.size.width + Self.sides)) pt")).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
                         }
                         .tag(style)
                     }
                 }
                 .pickerStyle(.inline).labelsHidden()
-            } header: { Text("Вигляд") } footer: {
-                Text("""
+            } header: { Text(t("Вигляд", "Look")) } footer: {
+                Text(t("""
                 Коли місця бракує, macOS ховає найлівіші значки під «≪». Щоб «Запас» лишався на видноті, перетягніть його \
                 ближче до годинника, тримаючи ⌘, або виберіть вужчий вигляд.
-                """)
+                """, """
+                When space runs out, macOS hides the leftmost icons under “≪”. To keep Zapas in sight, drag it closer to the clock \
+                while holding ⌘, or choose a narrower look.
+                """))
             }
             Section {
                 ForEach(services) { service in
@@ -39,9 +42,9 @@ struct BarSettings: View {
                     }
                     .row(service, in: order)
                 }
-                if services.isEmpty { Text("Усі підписки вимкнено на вкладці «Сервіси».").foregroundStyle(.secondary) }
-            } header: { Text("Що показувати") } footer: {
-                Text("Числа означають, скільки відсотків лишилося. Тьмяне давно не оновлювалося.")
+                if services.isEmpty { Text(t("Усі підписки вимкнено на вкладці «Сервіси».", "All subscriptions are off on the Services tab.")).foregroundStyle(.secondary) }
+            } header: { Text(t("Що показувати", "What to show")) } footer: {
+                Text(t("Числа означають, скільки відсотків лишилося. Тьмяне давно не оновлювалося.", "The numbers are percentages left. A dim one has not been updated for long."))
             }
         }
         .formStyle(.grouped)
@@ -69,7 +72,7 @@ private struct BarRow: View {
                 if let reading = store.reading(service) {
                     choices(reading).disabled(!isShown)
                 } else {
-                    Text("Які саме числа, можна буде вибрати після першої відповіді сервісу.").foregroundStyle(.secondary)
+                    Text(t("Які саме числа, можна буде вибрати після першої відповіді сервісу.", "You can choose the numbers after the first answer of the service.")).foregroundStyle(.secondary)
                 }
             }
             .font(.callout).padding(.leading, 20)
@@ -84,17 +87,17 @@ private struct BarRow: View {
         let hasText = store.arrangement.barStyle == .twoRows || store.arrangement.barStyle == .oneRow
         return Flow {
             if reading.meters.count > 1 {
-                check("Найменший ліміт", chosen.isEmpty) { _ in change { $0.limits = [] } }.allowsHitTesting(!chosen.isEmpty)
-                    .help("Той, що закінчиться першим. Сам міняється, коли інший стає меншим.")
+                check(t("Найменший ліміт", "The lowest limit"), chosen.isEmpty) { _ in change { $0.limits = [] } }.allowsHitTesting(!chosen.isEmpty)
+                    .help(t("Той, що закінчиться першим. Сам міняється, коли інший стає меншим.", "The one that runs out first. It changes by itself when another gets lower."))
                 ForEach(reading.meters) { meter in
                     check(meter.title, chosen.contains(meter.id)) { isOn in change { $0.limits = isOn ? chosen.union([meter.id]) : chosen.subtracting([meter.id]) } }
                 }
             }
             Group {
-                check("Час до оновлення", choice.reset) { isOn in change { $0.reset = isOn } }
-                if !reading.balances.isEmpty { check("Кредити", choice.credits) { isOn in change { $0.credits = isOn } } }
+                check(t("Час до оновлення", "Time until the reset"), choice.reset) { isOn in change { $0.reset = isOn } }
+                if !reading.balances.isEmpty { check(t("Кредити", "Credits"), choice.credits) { isOn in change { $0.credits = isOn } } }
             }
-            .disabled(!hasText).help(hasText ? "" : "Вибраний вигляд показує лише ліміти.")
+            .disabled(!hasText).help(hasText ? "" : t("Вибраний вигляд показує лише ліміти.", "The chosen look shows only limits."))
         }
         .toggleStyle(.checkbox).controlSize(.small)
     }

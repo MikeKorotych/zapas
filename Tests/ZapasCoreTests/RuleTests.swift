@@ -10,7 +10,7 @@ private let kyiv: Calendar = {
     return calendar
 }()
 
-@Suite struct ScheduleTests {
+@Suite(.inUkrainian) struct ScheduleTests {
     private let pace = Pace(background: 900, opened: 300, byHand: 180)
 
     @Test func eachReasonHasItsOwnPatience() {
@@ -48,7 +48,7 @@ private let kyiv: Calendar = {
     }
 }
 
-@Suite struct AttentionTests {
+@Suite(.inUkrainian) struct AttentionTests {
     @Test func burningMoneyAndLowLimitsByDate() {
         let readings: [ServiceID: Reading] = [
             .claudeAPI: Reading(takenAt: now, balances: [Balance(id: "a", amount: 150, unit: .money("USD"), grants: [Grant(amount: 120, expiresAt: date("2026-12-27T00:00:00Z"))])]),
@@ -92,7 +92,7 @@ private let kyiv: Calendar = {
     }
 }
 
-@Suite struct FormatTests {
+@Suite(.inUkrainian) struct FormatTests {
     @Test func numbers() {
         #expect(Format.percent(1 - 25.5 / 100) == "74 %")
         #expect(Format.percent(1 - 25.3 / 100) == "75 %")
@@ -129,7 +129,7 @@ private let kyiv: Calendar = {
     }
 }
 
-@Suite struct BurningTests {
+@Suite(.inUkrainian) struct BurningTests {
     private let end = date("2026-12-27T00:00:00Z")
 
     private func snapshot(typedAt: Date = now) -> Snapshot {
@@ -171,7 +171,7 @@ private let kyiv: Calendar = {
     }
 }
 
-@Suite struct ManualTests {
+@Suite(.inUkrainian) struct ManualTests {
     @Test func studiosAreTypedInCredits() {
         var snapshot = Snapshot()
         snapshot.manual = [ManualBalance(service: .miniMax, amount: 1500, asOf: now), ManualBalance(service: .openAI, amount: 5, asOf: now), ManualBalance(service: .googleCloud, amount: 6, asOf: now)]
@@ -217,6 +217,7 @@ private let kyiv: Calendar = {
     }
 }
 
+/// The tools run on a queue of their own, which speaks the language of the Mac and not the one of a test.
 @Suite struct ChildProcessTests {
     private let shell = URL(filePath: "/bin/sh")
 
@@ -244,7 +245,7 @@ private let kyiv: Calendar = {
     }
 
     @Test func aToolThatQuitsEarlyIsAnErrorNotACrash() async {
-        await #expect(throws: SourceError.failed("true завершився без відповіді")) {
+        await #expect(throws: SourceError.failed(t("true завершився без відповіді", "true quit without an answer"))) {
             try await ChildProcess.run(URL(filePath: "/usr/bin/true"), [], timeout: 5) { child in
                 usleep(200_000)
                 try child.send(["id": 1])
@@ -254,7 +255,7 @@ private let kyiv: Calendar = {
     }
 
     @Test func theToolSaysItIsSignedOut() async {
-        await #expect(throws: SourceError.signedOut("Потрібно знову увійти в sh")) {
+        await #expect(throws: SourceError.signedOut(t("Потрібно знову увійти в sh", "Sign in to sh again"))) {
             try await ChildProcess.run(shell, ["-c", "echo 'Error: Not logged in' >&2; exit 1"], timeout: 5) { try $0.answer { _ in true } }
         }
     }
@@ -262,7 +263,7 @@ private let kyiv: Calendar = {
     @Test func aNetworkErrorIsNotASignOut() async {
         // The address in it has both «auth» and «token».
         let words = "failed to refresh: error sending request for url (https://auth.example.com/oauth/token)"
-        await #expect(throws: SourceError.failed("Немає зв'язку із сервісом")) {
+        await #expect(throws: SourceError.failed(t("Немає зв'язку із сервісом", "No connection to the service"))) {
             try await ChildProcess.run(shell, ["-c", "echo '\(words)' >&2; exit 1"], timeout: 5) { try $0.answer { _ in true } }
         }
     }

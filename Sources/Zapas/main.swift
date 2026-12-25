@@ -19,7 +19,7 @@ case "--probe":
             do {
                 let reading = try await Source.read(service)
                 let text = (try? Storage.encoder.encode(reading)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-                print("\(service.name) \(String(format: "%.1f", Date().timeIntervalSince(started))) с\n\(text)")
+                print(t("\(service.name) \(String(format: "%.1f", Date().timeIntervalSince(started))) с\n\(text)", "\(service.name) \(String(format: "%.1f", Date().timeIntervalSince(started))) s\n\(text)"))
             } catch { print("\(service.name): \((error as? SourceError)?.message ?? "\(error)")") }
         }
         isDone = true
@@ -29,18 +29,18 @@ case "--probe":
 case "--set-key":
     // The key comes through stdin, so it stays out of the shell history and the process list.
     guard let service = arguments.dropFirst().first.flatMap(ServiceID.init), service.connection == .key else {
-        print("Zapas --set-key openRouter|elevenLabs < файл"); exit(2)
+        print(t("Zapas --set-key openRouter|elevenLabs < файл", "Zapas --set-key openRouter|elevenLabs < file")); exit(2)
     }
     let key = String(decoding: standardInput(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !key.isEmpty, Keychain.save(key, for: service.rawValue) else { print("Ключ не збережено"); exit(1) }
-    print("Ключ \(service.name) збережено в Keychain")
+    guard !key.isEmpty, Keychain.save(key, for: service.rawValue) else { print(t("Ключ не збережено", "The key was not saved")); exit(1) }
+    print(t("Ключ \(service.name) збережено в Keychain", "The \(service.name) key is saved in the Keychain"))
 
 case "--set-manual":
-    guard let balances = try? Storage.decoder.decode([ManualBalance].self, from: standardInput()) else { print("Очікую JSON-масив"); exit(2) }
+    guard let balances = try? Storage.decoder.decode([ManualBalance].self, from: standardInput()) else { print(t("Очікую JSON-масив", "A JSON array is expected")); exit(2) }
     var snapshot = Storage.load()
     snapshot.manual = balances
     Storage.save(snapshot)
-    print("Збережено: \(balances.count)")
+    print(t("Збережено: \(balances.count)", "Saved: \(balances.count)"))
 
 default:
     ZapasApp.main()

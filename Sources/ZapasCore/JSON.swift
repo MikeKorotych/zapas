@@ -8,7 +8,7 @@ struct JSON {
 
     init(data: Data) throws {
         do { self.init(try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) } catch {
-            throw SourceError.unreadable("не JSON")
+            throw SourceError.unreadable(t("не JSON", "not JSON"))
         }
     }
 

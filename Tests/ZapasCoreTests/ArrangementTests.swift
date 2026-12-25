@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZapasCore
 
-@Suite("What the user chose to see")
+@Suite("What the user chose to see", .inUkrainian)
 struct ArrangementTests {
     @Test func everythingIsThereAtFirst() {
         let arrangement = Arrangement()

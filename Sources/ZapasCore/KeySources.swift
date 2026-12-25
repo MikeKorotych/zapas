@@ -34,20 +34,20 @@ public enum KeySource {
         switch status {
         case 200: return data
         // There is nothing in these requests but the key, so 400 is about the key too: ElevenLabs says it to a damaged one.
-        case 400, 401: throw SourceError.signedOut("Ключ не прийнято")
-        case 403: throw SourceError.signedOut("Ключу бракує прав")
+        case 400, 401: throw SourceError.signedOut(t("Ключ не прийнято", "The key was not accepted"))
+        case 403: throw SourceError.signedOut(t("Ключу бракує прав", "The key lacks permissions"))
         case 429:
             let pause = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
             throw SourceError.rateLimited(until: pause.map { Date().addingTimeInterval(min($0, 86_400)) })
-        default: throw SourceError.failed("Сервіс відповів помилкою \(status)")
+        default: throw SourceError.failed(t("Сервіс відповів помилкою \(status)", "The service answered with error \(status)"))
         }
     }
 
     public static func text(for error: URLError) -> String {
         switch error.code {
-        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost, .dnsLookupFailed: "Немає інтернету"
-        case .timedOut: "Сервіс не відповів вчасно"
-        default: "Не вдалося зв'язатися із сервісом"
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost, .dnsLookupFailed: t("Немає інтернету", "No internet")
+        case .timedOut: t("Сервіс не відповів вчасно", "The service did not answer in time")
+        default: t("Не вдалося зв'язатися із сервісом", "Could not reach the service")
         }
     }
 }

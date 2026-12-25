@@ -28,7 +28,7 @@ public enum ToolSource {
                 let answer = try child.answer { $0["type"] as? String == "control_response" && ($0["response"] as? [String: Any])?["request_id"] as? String == id }
                 let response = answer["response"] as? [String: Any] ?? [:]
                 guard response["subtype"] as? String == "success", let body = response["response"] as? [String: Any] else {
-                    throw SourceError.failed("Claude Code не зрозумів запит. Можливо, його треба оновити")
+                    throw SourceError.failed(t("Claude Code не зрозумів запит. Можливо, його треба оновити", "Claude Code did not understand the request. It may need an update"))
                 }
                 return try JSONSerialization.data(withJSONObject: id == "hello" ? body["account"] ?? [:] : body)
             }
@@ -66,7 +66,7 @@ public enum ToolSource {
         if let error = answer["error"] as? [String: Any] {
             // Grok keeps the reason in `data`.
             let words = [error["message"], error["data"]].compactMap { $0 as? String }.joined(separator: " ")
-            throw child.meaning(of: words) ?? SourceError.failed("\(child.name) відмовив на запит про ліміти")
+            throw child.meaning(of: words) ?? SourceError.failed(t("\(child.name) відмовив на запит про ліміти", "\(child.name) refused to tell the limits"))
         }
         return try JSONSerialization.data(withJSONObject: answer["result"] ?? [String: Any](), options: [.fragmentsAllowed])
     }
@@ -76,7 +76,7 @@ public enum ToolSource {
     /// The first run after a while takes half a minute.
     private static func antigravity(_ now: @escaping () -> Date) async throws -> Reading {
         let output = try await ChildProcess.run(try find("agy"), ["--log-file", "/dev/null", "usage", "--json"], timeout: 120) { try $0.wholeOutput() }
-        guard !output.isEmpty else { throw SourceError.signedOut("Antigravity мовчить. Перевірте вхід: agy") }
+        guard !output.isEmpty else { throw SourceError.signedOut(t("Antigravity мовчить. Перевірте вхід: agy", "Antigravity is silent. Check the sign-in: agy")) }
         return try AntigravityParser.reading(output, at: now())
     }
 
@@ -86,7 +86,7 @@ public enum ToolSource {
         let output = try await ChildProcess.run(tool, ["account", "status", "--json"], timeout: 60) { child in
             let output = try child.wholeOutput()
             guard !output.isEmpty else {
-                throw SourceError.signedOut(child.complaint.contains("workspace") ? "Увійдіть і виберіть робочий простір" : "Увійдіть у Терміналі")
+                throw SourceError.signedOut(child.complaint.contains("workspace") ? t("Увійдіть і виберіть робочий простір", "Sign in and choose a workspace") : t("Увійдіть у Терміналі", "Sign in from Terminal"))
             }
             return output
         }

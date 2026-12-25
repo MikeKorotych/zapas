@@ -54,39 +54,39 @@ private struct PanelHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Запас").font(.headline)
-            Text(store.isOnline ? "скільки лишилося" : "немає інтернету").font(.callout).foregroundStyle(Theme.quiet)
+            Text(t("Запас", "Zapas")).font(.headline)
+            Text(store.isOnline ? t("скільки лишилося", "what is left") : t("немає інтернету", "no internet")).font(.callout).foregroundStyle(Theme.quiet)
             Spacer()
-            Button("Оновити", systemImage: "arrow.clockwise") { store.refresh(.byHand) }
+            Button(t("Оновити", "Refresh"), systemImage: "arrow.clockwise") { store.refresh(.byHand) }
                 .labelStyle(RefreshLabel(isRefreshing: !store.refreshing.isEmpty))
                 .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut("r").help(hint)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Оновити").accessibilityValue(age).accessibilityAddTraits(.isButton)
+                .accessibilityElement(children: .ignore).accessibilityLabel(t("Оновити", "Refresh")).accessibilityValue(age).accessibilityAddTraits(.isButton)
                 .accessibilityAction { store.refresh(.byHand) }
             Button { openURL(Project.url) } label: {
                 Image(systemName: "gearshape").hidden().overlay { Image(nsImage: Project.mark).resizable().scaledToFit() }
             }
-            .buttonStyle(.glass).buttonBorderShape(.circle).help("Код на GitHub. Сподобалося – поставте зірочку")
-            .accessibilityElement(children: .ignore).accessibilityLabel("Запас на GitHub").accessibilityAddTraits(.isButton)
+            .buttonStyle(.glass).buttonBorderShape(.circle).help(t("Код на GitHub. Сподобалося – поставте зірочку", "Code on GitHub. If you like the app, leave a star"))
+            .accessibilityElement(children: .ignore).accessibilityLabel(t("Запас на GitHub", "Zapas on GitHub")).accessibilityAddTraits(.isButton)
             .accessibilityAction { openURL(Project.url) }
-            Menu("Меню", systemImage: "gearshape") { menu }
+            Menu(t("Меню", "Menu"), systemImage: "gearshape") { menu }
                 .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.glass).buttonBorderShape(.circle).menuIndicator(.hidden).fixedSize()
                 // A menu with only a picture for a label is missing from the accessibility tree.
-                .accessibilityRepresentation { Menu("Меню") { menu } }
+                .accessibilityRepresentation { Menu(t("Меню", "Menu")) { menu } }
         }
         .focusEffectDisabled()
     }
 
     private var age: String {
-        store.refreshing.isEmpty ? store.updatedAt.map { "Оновлено \(Format.age($0, now: store.now))" } ?? "" : "Оновлюю…"
+        store.refreshing.isEmpty ? store.updatedAt.map { t("Оновлено \(Format.age($0, now: store.now))", "Updated \(Format.age($0, now: store.now))") } ?? "" : t("Оновлюю…", "Updating…")
     }
 
     /// The button is only a picture, so the time of the last answer is here.
-    private var hint: String { (age.isEmpty ? "" : age + "\n") + "Оновити зараз (⌘R)" }
+    private var hint: String { (age.isEmpty ? "" : age + "\n") + t("Оновити зараз (⌘R)", "Refresh now (⌘R)") }
 
     @ViewBuilder private var menu: some View {
-        Button("Налаштування…") { store.openSettings(at: .panel, with: openSettings) }.keyboardShortcut(",")
+        Button(t("Налаштування…", "Settings…")) { store.openSettings(at: .panel, with: openSettings) }.keyboardShortcut(",")
         Divider()
-        Button("Вийти") { NSApp.terminate(nil) }
+        Button(t("Вийти", "Quit")) { NSApp.terminate(nil) }
     }
 }
 
@@ -123,9 +123,9 @@ private struct BlockView: View {
                 ForEach(item.block.styles) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)
-            Button("Сховати блок") { store.arrangement.setShown(item.block, false) }
+            Button(t("Сховати блок", "Hide the block")) { store.arrangement.setShown(item.block, false) }
             Divider()
-            Button("Налаштувати панель…") { store.openSettings(at: .panel, with: openSettings) }
+            Button(t("Налаштувати панель…", "Set up the panel…")) { store.openSettings(at: .panel, with: openSettings) }
         }
     }
 }
@@ -138,16 +138,16 @@ private struct NothingToShow: View {
         HStack {
             Text(why).foregroundStyle(Theme.quiet)
             Spacer()
-            Button("Налаштувати…") { store.openSettings(at: .panel, with: openSettings) }.buttonStyle(.glass)
+            Button(t("Налаштувати…", "Set up…")) { store.openSettings(at: .panel, with: openSettings) }.buttonStyle(.glass)
         }
         .font(.callout).padding(.vertical, 6)
     }
 
     private var why: String {
         switch store.arrangement.items.filter(\.isShown).map(\.block) {
-        case []: "Усі блоки сховано."
-        case [.attention]: "Попереджень немає."
-        default: "Сервіси цих блоків вимкнено."
+        case []: t("Усі блоки сховано.", "All blocks are hidden.")
+        case [.attention]: t("Попереджень немає.", "No warnings.")
+        default: t("Сервіси цих блоків вимкнено.", "The services of these blocks are off.")
         }
     }
 }

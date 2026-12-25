@@ -10,10 +10,10 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $store.settingsTab) {
-            Tab("Панель", systemImage: "rectangle.stack", value: .panel) { PanelSettings(store: store) }
-            Tab("Рядок меню", systemImage: "menubar.rectangle", value: .bar) { BarSettings(store: store) }
-            Tab("Сервіси", systemImage: "link", value: .services) { ServicesSettings(store: store) }
-            Tab("Загальні", systemImage: "gearshape", value: .general) { GeneralSettings(store: store, notifier: store.notifier) }
+            Tab(t("Панель", "Panel"), systemImage: "rectangle.stack", value: .panel) { PanelSettings(store: store) }
+            Tab(t("Рядок меню", "Menu bar"), systemImage: "menubar.rectangle", value: .bar) { BarSettings(store: store) }
+            Tab(t("Сервіси", "Services"), systemImage: "link", value: .services) { ServicesSettings(store: store) }
+            Tab(t("Загальні", "General"), systemImage: "gearshape", value: .general) { GeneralSettings(store: store, notifier: store.notifier) }
         }
         .modifier(OutlineAfterTab())
     }
@@ -55,16 +55,19 @@ private struct PanelSettings: View {
             Section {
                 ForEach(store.arrangement.items) { BlockRow(store: store, item: $0, order: order).row($0.block, in: order) }
             } footer: {
-                Text("""
+                Text(t("""
                 Схований блок лише не видно: його сервіси далі оновлюються, тож попередження в «Увазі» й числа в рядку меню лишаються. \
                 Щоб сервіс зник звідусіль, вимкніть його на вкладці «Сервіси».
-                """)
+                """, """
+                A hidden block is only out of sight: its services still update, so the warnings in Attention and the numbers in the menu bar stay. \
+                To remove a service everywhere, turn it off on the Services tab.
+                """))
             }
             Section {
                 HStack {
-                    Text("Вигляд блока можна змінити й на самій панелі: клацніть його правою кнопкою.").font(.caption).foregroundStyle(.secondary)
+                    Text(t("Вигляд блока можна змінити й на самій панелі: клацніть його правою кнопкою.", "You can also change the look of a block on the panel itself: right-click it.")).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Початковий вигляд") { store.arrangement.resetPanel() }.disabled(store.arrangement.isPanelUntouched)
+                    Button(t("Початковий вигляд", "Restore defaults")) { store.arrangement.resetPanel() }.disabled(store.arrangement.isPanelUntouched)
                 }
             }
         }
@@ -97,7 +100,7 @@ private struct BlockRow: View {
             DragHandle(id: block, name: block.title, ids: store.arrangement.items.map(\.block), order: order) { store.arrangement.move($0, to: $1) }
             Toggle(block.title, isOn: Binding(get: { item.isShown }, set: { store.arrangement.setShown(block, $0) })).toggleStyle(.checkbox)
             Spacer()
-            Picker("Вигляд: \(block.title)", selection: Binding(get: { item.style }, set: { store.arrangement.setStyle(block, $0) })) {
+            Picker(t("Вигляд: \(block.title)", "Look: \(block.title)"), selection: Binding(get: { item.style }, set: { store.arrangement.setStyle(block, $0) })) {
                 ForEach(block.styles) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!item.isShown)

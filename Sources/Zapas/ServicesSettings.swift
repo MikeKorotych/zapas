@@ -9,19 +9,22 @@ struct ServicesSettings: View {
     var body: some View {
         Form {
             Section {
-                Text("""
+                Text(t("""
                 Сервіс без позначки зникає звідусіль: його не питають, не рахують у сумі й про нього не попереджають. \
                 Ключ і вхід лишаються. На панелі сервіси стоять у тому самому порядку, що й тут.
-                """)
+                """, """
+                A service without a check mark disappears everywhere: it is not asked, not counted in the total and gives no warnings. \
+                Its key and sign-in stay. The services stand on the panel in the same order as here.
+                """))
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
                 rows(.subscription)
-            } header: { Text("Підписки") } footer: {
-                Text("Ліміти питає офіційна програма кожного сервісу, у якій ви вже увійшли. «Запас» не бачить її ключів.")
+            } header: { Text(t("Підписки", "Subscriptions")) } footer: {
+                Text(t("Ліміти питає офіційна програма кожного сервісу, у якій ви вже увійшли. «Запас» не бачить її ключів.", "The official tool of each service, where you are already signed in, asks for the limits. Zapas does not see its keys."))
             }
-            Section("Кредити API") { rows(.credits) }
-            Section("Студії") { rows(.studio) }
+            Section(t("Кредити API", "API credits")) { rows(.credits) }
+            Section(t("Студії", "Studios")) { rows(.studio) }
             ManualSection(store: store)
         }
         .formStyle(.grouped)
@@ -48,7 +51,7 @@ struct ServicesSettings: View {
         case .grok: ToolRow(store: store, service: service, tool: "grok")
         case .claudeAPI, .openAI, .googleCloud, .miniMax: SiteRow(store: store, service: service)
         case .openRouter: KeyRow(store: store, service: service, hint: "openrouter.ai/settings/keys")
-        case .elevenLabs: KeyRow(store: store, service: service, hint: "потрібне право User: Read")
+        case .elevenLabs: KeyRow(store: store, service: service, hint: t("потрібне право User: Read", "needs the User: Read permission"))
         case .higgsfield: HiggsfieldRow(store: store)
         }
     }
@@ -62,13 +65,13 @@ private struct StatusText: View {
     var body: some View {
         let record = store.snapshot[service]
         if !store.arrangement.isOn(service) {
-            Text("Вимкнено").foregroundStyle(.secondary)
+            Text(t("Вимкнено", "Off")).foregroundStyle(.secondary)
         } else if store.refreshing.contains(service) {
-            Text("Перевіряю…").foregroundStyle(.secondary)
+            Text(t("Перевіряю…", "Checking…")).foregroundStyle(.secondary)
         } else if let problem = record.problem {
             Text(problem).foregroundStyle(Theme.warning)
         } else if let reading = record.reading {
-            Text("Оновлено \(Format.age(reading.takenAt, now: store.now))").foregroundStyle(.secondary)
+            Text(t("Оновлено \(Format.age(reading.takenAt, now: store.now))", "Updated \(Format.age(reading.takenAt, now: store.now))")).foregroundStyle(.secondary)
         }
     }
 }
@@ -83,7 +86,7 @@ private struct Named<Control: View>: View {
         let isOn = store.arrangement.isOn(service)
         HStack(spacing: 10) {
             Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.checkbox).labelsHidden()
-                .help(isOn ? "Вимкнути \(service.name)" : "Увімкнути \(service.name)")
+                .help(isOn ? t("Вимкнути \(service.name)", "Turn off \(service.name)") : t("Увімкнути \(service.name)", "Turn on \(service.name)"))
             ServiceIcon(service: service, size: 18).frame(width: 22).opacity(isOn ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(service.name)
@@ -105,7 +108,7 @@ private struct ToolRow: View {
     let tool: String
 
     var body: some View {
-        Named(store: store, service: service, hint: "через \(tool)") { EmptyView() }
+        Named(store: store, service: service, hint: t("через \(tool)", "through \(tool)")) { EmptyView() }
     }
 }
 
@@ -114,12 +117,12 @@ private struct SiteRow: View {
     let service: ServiceID
 
     var body: some View {
-        Named(store: store, service: service, hint: store.isConnected(service) ? "" : "вхід на сайті сервісу") {
+        Named(store: store, service: service, hint: store.isConnected(service) ? "" : t("вхід на сайті сервісу", "sign-in on the service’s website")) {
             if store.isConnected(service) {
-                if store.snapshot[service].needsSignIn { Button("Увійти знову…") { signIn() } }
-                Button("Відключити") { store.disconnect(service) }
+                if store.snapshot[service].needsSignIn { Button(t("Увійти знову…", "Sign in again…")) { signIn() } }
+                Button(t("Відключити", "Disconnect")) { store.disconnect(service) }
             } else {
-                Button("Увійти…") { signIn() }
+                Button(t("Увійти…", "Sign in…")) { signIn() }
             }
         }
     }
@@ -137,10 +140,10 @@ private struct KeyRow: View {
         let hasKey = store.isConnected(service)
         Named(store: store, service: service, hint: hasKey ? "" : hint) {
             if hasKey, !store.snapshot[service].needsSignIn {
-                Button("Видалити ключ") { store.disconnect(service) }
+                Button(t("Видалити ключ", "Delete the key")) { store.disconnect(service) }
             } else {
-                SecureField("", text: $key, prompt: Text("API-ключ")).labelsHidden().textFieldStyle(.roundedBorder).frame(width: 170).onSubmit(save)
-                Button("Зберегти", action: save).disabled(key.isEmpty)
+                SecureField("", text: $key, prompt: Text(t("API-ключ", "API key"))).labelsHidden().textFieldStyle(.roundedBorder).frame(width: 170).onSubmit(save)
+                Button(t("Зберегти", "Save"), action: save).disabled(key.isEmpty)
             }
         }
     }
@@ -159,14 +162,14 @@ private struct HiggsfieldRow: View {
         let signIn = "higgsfield auth login && higgsfield workspace list"
         let command = isInstalled ? signIn : "brew install higgsfield-ai/tap/higgsfield && \(signIn)"
         // Once installed, it says itself what it lacks.
-        Named(store: store, service: .higgsfield, hint: store.isConnected(.higgsfield) ? "через higgsfield" : (isInstalled ? "" : "потрібна офіційна програма")) {
+        Named(store: store, service: .higgsfield, hint: store.isConnected(.higgsfield) ? t("через higgsfield", "through higgsfield") : (isInstalled ? "" : t("потрібна офіційна програма", "needs the official tool"))) {
             if !store.isConnected(.higgsfield) || store.snapshot[.higgsfield].needsSignIn {
-                Button("Скопіювати команду") {
+                Button(t("Скопіювати команду", "Copy the command")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(command, forType: .string)
                 }
                 .help(command)
-                Button("Перевірити") { store.refresh(.byHand) }
+                Button(t("Перевірити", "Check")) { store.refresh(.byHand) }
             }
         }
     }
@@ -184,19 +187,19 @@ private struct ManualSection: View {
                         ForEach(ServiceID.allCases.filter { $0.group != .subscription }) { Text($0.name).tag($0) }
                     }
                     .labelsHidden().frame(width: 132)
-                    TextField("", text: change(item, \.title), prompt: Text("акаунт")).labelsHidden()
+                    TextField("", text: change(item, \.title), prompt: Text(t("акаунт", "account"))).labelsHidden()
                     TextField("", value: change(item, \.amount), format: .number.precision(.fractionLength(item.unit == .credits ? 0...2 : 2...2)))
                         .labelsHidden().multilineTextAlignment(.trailing).frame(width: 70)
-                    Text(item.unit == .credits ? "кр." : "$").foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(width: 22, alignment: .leading)
+                    Text(item.unit == .credits ? t("кр.", "cr.") : "$").foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(width: 22, alignment: .leading)
                     DatePicker("", selection: Binding(get: { item.expiresAt ?? store.now }, set: { change(item, \.expiresAt).wrappedValue = $0 }), displayedComponents: .date)
                         .labelsHidden().opacity(item.expiresAt == nil ? 0.35 : 1)
                     Button { store.setManual(store.snapshot.manual.filter { $0.id != item.id }) } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).help("Прибрати рядок")
+                        .buttonStyle(.borderless).help(t("Прибрати рядок", "Remove the row"))
                 }
             }
-            Button("Додати суму") { store.setManual(store.snapshot.manual + [ManualBalance(service: .googleCloud, amount: 0, asOf: Date())]) }
-        } header: { Text("Внесено вручну") } footer: {
-            Text("Коли сервіс підключено, справжній баланс замінює його рядки. Акаунти, яких цей вхід не бачить, лишаються.")
+            Button(t("Додати суму", "Add a sum")) { store.setManual(store.snapshot.manual + [ManualBalance(service: .googleCloud, amount: 0, asOf: Date())]) }
+        } header: { Text(t("Внесено вручну", "Typed in by hand")) } footer: {
+            Text(t("Коли сервіс підключено, справжній баланс замінює його рядки. Акаунти, яких цей вхід не бачить, лишаються.", "When a service is connected, the real balance replaces its rows. Accounts that this sign-in does not see stay."))
         }
     }
 

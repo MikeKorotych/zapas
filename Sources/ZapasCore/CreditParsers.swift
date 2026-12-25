@@ -5,11 +5,11 @@ public enum OpenRouterParser {
     public static func reading(_ data: Data, at now: Date) throws -> Reading {
         let body = try JSON(data: data)["data"]
         guard let bought = body["total_credits"].number, let used = body["total_usage"].number else {
-            throw SourceError.unreadable("у відповіді OpenRouter немає балансу")
+            throw SourceError.unreadable(t("у відповіді OpenRouter немає балансу", "no balance in the answer of OpenRouter"))
         }
         var balances = [Balance(id: "credits", amount: bought - used, unit: .money("USD"))]
         if let granted = body["grant_credits"].number, granted > 0 {
-            balances.append(Balance(id: "grants", title: "гранти", amount: max(0, granted - (body["grant_usage"].number ?? 0)), unit: .money("USD")))
+            balances.append(Balance(id: "grants", title: t("гранти", "grants"), amount: max(0, granted - (body["grant_usage"].number ?? 0)), unit: .money("USD")))
         }
         return Reading(takenAt: now, balances: balances)
     }
@@ -20,11 +20,11 @@ public enum ElevenLabsParser {
     public static func reading(_ data: Data, at now: Date) throws -> Reading {
         let body = try JSON(data: data)
         guard let used = body["character_count"].number, let limit = body["character_limit"].number, limit > 0 else {
-            throw SourceError.unreadable("у відповіді ElevenLabs немає кредитів")
+            throw SourceError.unreadable(t("у відповіді ElevenLabs немає кредитів", "no credits in the answer of ElevenLabs"))
         }
         let left = max(0, limit - used)
-        let meter = Meter(id: "credits", title: "Кредити", remaining: left / limit, resetsAt: body["next_character_count_reset_unix"].unixDate,
-                          isHeadline: true, detail: "\(Format.count(left)) з \(Format.count(limit))")
+        let meter = Meter(id: "credits", title: t("Кредити", "Credits"), remaining: left / limit, resetsAt: body["next_character_count_reset_unix"].unixDate,
+                          isHeadline: true, detail: t("\(Format.count(left)) з \(Format.count(limit))", "\(Format.count(left)) of \(Format.count(limit))"))
         return Reading(takenAt: now, plan: body["tier"].string?.replacingOccurrences(of: "_", with: " ").capitalized, meters: [meter])
     }
 }
@@ -34,7 +34,7 @@ public enum HiggsfieldParser {
     public static func reading(_ data: Data, at now: Date) throws -> Reading {
         let answer = try JSON(data: data)
         let body = [answer, answer["data"], answer["account"], answer["balance"]].first { $0["credits"].number != nil } ?? answer
-        guard let credits = body["credits"].number else { throw SourceError.unreadable("у відповіді Higgsfield немає кредитів") }
+        guard let credits = body["credits"].number else { throw SourceError.unreadable(t("у відповіді Higgsfield немає кредитів", "no credits in the answer of Higgsfield")) }
         let plan = body["subscription_plan_type"].string ?? body["plan"].string
         return Reading(takenAt: now, plan: plan?.replacingOccurrences(of: "_", with: " ").capitalized,
                        balances: [Balance(id: "credits", amount: credits, unit: .credits)])
@@ -46,7 +46,7 @@ public enum MiniMaxParser {
     public static func reading(_ data: Data, at now: Date) throws -> Reading {
         let answer = try JSON(data: data)
         let body = answer["wallets"].exists ? answer : answer["data"]
-        guard body["wallets"].exists else { throw SourceError.unreadable("у відповіді MiniMax немає гаманця") }
+        guard body["wallets"].exists else { throw SourceError.unreadable(t("у відповіді MiniMax немає гаманця", "no wallet in the answer of MiniMax")) }
         let wallets = body["wallets"].array
         let packs = wallets.flatMap { $0["sub_credits"].array }
         let total = wallets.reduce(0) { $0 + ($1["total_credit"].number ?? 0) }
@@ -74,7 +74,7 @@ public enum ClaudeAPIParser {
             return Balance(id: id, title: accounts.count > 1 ? account["name"].string : nil, amount: amount / scale,
                            unit: .money(credits["currency"].string ?? "USD"), grants: grants)
         }
-        guard !balances.isEmpty else { throw SourceError.unreadable("Claude Platform не показав балансу") }
+        guard !balances.isEmpty else { throw SourceError.unreadable(t("Claude Platform не показав балансу", "Claude Platform showed no balance")) }
         return Reading(takenAt: now, balances: balances)
     }
 }
@@ -93,7 +93,7 @@ public enum OpenAIParser {
             }
             return Balance(id: id, title: account["name"].string, amount: left, unit: .money("USD"), grants: grants)
         }
-        guard !all.isEmpty else { throw SourceError.unreadable("OpenAI не показав балансу") }
+        guard !all.isEmpty else { throw SourceError.unreadable(t("OpenAI не показав балансу", "OpenAI showed no balance")) }
         // Organizations that never had credits are noise next to the ones that do.
         let funded = all.filter { $0.amount > 0 || !$0.grants.isEmpty }
         return Reading(takenAt: now, balances: funded.isEmpty ? Array(all.prefix(1)) : funded)
@@ -109,7 +109,7 @@ public enum GoogleCloudParser {
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n").filter { $0.hasPrefix("[") }
         let entry = lines.lazy.compactMap { try? JSON(data: Data($0.utf8)) }.flatMap(\.array)
             .first { $0[0].string == "wrb.fr" && $0[1].string == "Ro0AYc" }
-        guard let payload = entry?[2].string else { throw SourceError.unreadable("Google не показав бонусів") }
+        guard let payload = entry?[2].string else { throw SourceError.unreadable(t("Google не показав бонусів", "Google showed no benefits")) }
 
         var totals: [String: Balance] = [:]
         var unclaimed = false
@@ -124,8 +124,8 @@ public enum GoogleCloudParser {
             total.grants.append(Grant(amount: left.amount, expiresAt: expires))
             totals[left.currency] = total
         }
-        let notes = unclaimed ? ["Є нарахування, яке ще не додано до Google Cloud"] : []
-        guard !totals.isEmpty || unclaimed else { throw SourceError.failed("На цьому акаунті немає кредитів Google Cloud") }
+        let notes = unclaimed ? [t("Є нарахування, яке ще не додано до Google Cloud", "There is a credit not yet added to Google Cloud")] : []
+        guard !totals.isEmpty || unclaimed else { throw SourceError.failed(t("На цьому акаунті немає кредитів Google Cloud", "This account has no Google Cloud credits")) }
         return Reading(takenAt: now, balances: totals.values.sorted { $0.id < $1.id }, notes: notes)
     }
 

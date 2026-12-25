@@ -221,11 +221,11 @@ public enum SourceError: Error, Equatable, Sendable {
 
     public var message: String {
         switch self {
-        case .notConnected: "Не підключено"
-        case .notInstalled(let tool): "Не знайдено програму \(tool)"
+        case .notConnected: t("Не підключено", "Not connected")
+        case .notInstalled(let tool): t("Не знайдено програму \(tool)", "\(tool) is not installed")
         case .signedOut(let hint): hint
-        case .rateLimited: "Сервіс просить зачекати"
-        case .unreadable(let what): "Незнайома відповідь: \(what)"
+        case .rateLimited: t("Сервіс просить зачекати", "The service asks to wait")
+        case .unreadable(let what): t("Незнайома відповідь: \(what)", "Unknown answer: \(what)")
         case .failed(let why): why
         }
     }

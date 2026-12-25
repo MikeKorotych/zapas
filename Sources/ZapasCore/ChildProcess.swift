@@ -39,7 +39,7 @@ final class ChildProcess {
         // A tool that quits early must not take the app down with SIGPIPE.
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         do { try process.run() } catch {
-            throw SourceError.failed("Не вдалося запустити \(executable.lastPathComponent)")
+            throw SourceError.failed(t("Не вдалося запустити \(executable.lastPathComponent)", "Could not start \(executable.lastPathComponent)"))
         }
     }
 
@@ -99,7 +99,7 @@ final class ChildProcess {
         let out = output.fileHandleForReading.fileDescriptor, err = errors.fileHandleForReading.fileDescriptor
         while true {
             let left = deadline.timeIntervalSinceNow
-            guard left > 0 else { throw SourceError.failed("\(name) не відповів вчасно") }
+            guard left > 0 else { throw SourceError.failed(t("\(name) не відповів вчасно", "\(name) did not answer in time")) }
             var waiting = [pollfd(fd: out, events: Int16(POLLIN), revents: 0), pollfd(fd: isErrorOpen ? err : -1, events: Int16(POLLIN), revents: 0)]
             guard poll(&waiting, 2, Int32(min(left, 1) * 1000) + 1) > 0 else { continue }
             if waiting[1].revents != 0 {
@@ -129,7 +129,7 @@ final class ChildProcess {
     var complaint: String { String(decoding: errorTail, as: UTF8.self) }
 
     private func ended() -> SourceError {
-        meaning(of: complaint) ?? .failed("\(name) завершився без відповіді")
+        meaning(of: complaint) ?? .failed(t("\(name) завершився без відповіді", "\(name) quit without an answer"))
     }
 
     /// What the tool's own words mean for the user, when that is clear.
@@ -137,10 +137,10 @@ final class ChildProcess {
         let words = words.lowercased()
         // The network goes first: its errors quote addresses like «auth…/token».
         if ["error sending request", "timed out", "connection", "dns error"].contains(where: words.contains) {
-            return .failed("Немає зв'язку із сервісом")
+            return .failed(t("Немає зв'язку із сервісом", "No connection to the service"))
         }
         if ["unauthorized", "unauthenticated", "not authenticated", "not logged in", "log in", "login", "sign in", "token", "401"].contains(where: words.contains) {
-            return .signedOut("Потрібно знову увійти в \(name)")
+            return .signedOut(t("Потрібно знову увійти в \(name)", "Sign in to \(name) again"))
         }
         return nil
     }

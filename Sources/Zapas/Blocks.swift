@@ -17,7 +17,7 @@ struct AttentionBlock: View {
                     Text("\(Text(item.service.name).fontWeight(.semibold))  \(item.text)")
                     Spacer(minLength: 0)
                     if more > 0, item == shown.last {
-                        Text("ще \(more)").foregroundStyle(Theme.quiet).fixedSize()
+                        Text(t("ще \(more)", "\(more) more")).foregroundStyle(Theme.quiet).fixedSize()
                             .help(items.dropFirst(shown.count).map { "\($0.service.name): \($0.text)" }.joined(separator: "\n"))
                     }
                 }
@@ -84,7 +84,7 @@ private struct RingCell: View {
                     Text(trouble.text.prefix { $0 != "." }).foregroundStyle(trouble.isWaiting ? Theme.quiet : Theme.warning)
                         .lineLimit(meter == nil ? 3 : 1).multilineTextAlignment(.center)
                 } else {
-                    Text(meter.map(store.resetText) ?? "оновився")
+                    Text(meter.map(store.resetText) ?? t("оновився", "reset"))
                 }
             }
             .font(.caption).foregroundStyle(Theme.quiet).monospacedDigit()
@@ -94,13 +94,13 @@ private struct RingCell: View {
         .help(help)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(service.name)
-        .accessibilityValue([meter.map { "лишилося \(Format.percent($0.remaining)), \($0.title)" } ?? "немає даних", trouble?.text].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([meter.map { t("лишилося \(Format.percent($0.remaining)), \($0.title)", "\(Format.percent($0.remaining)) left, \($0.title)") } ?? t("немає даних", "no data"), trouble?.text].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// The other windows did not fit, so they are here.
     private var help: String {
         let lines = (store.reading(service)?.meters ?? []).map { meter in
-            meter.isOver(at: store.now) ? "\(meter.title): оновився" : "\(meter.title): \(Format.percent(meter.remaining)). \(store.resetHelp(meter))"
+            meter.isOver(at: store.now) ? t("\(meter.title): оновився", "\(meter.title): reset") : "\(meter.title): \(Format.percent(meter.remaining)). \(store.resetHelp(meter))"
         }
         return (lines + [store.trouble(service)?.help].compactMap { $0 }).joined(separator: "\n")
     }
@@ -132,11 +132,11 @@ private struct TightestRow: View {
         let trouble = store.trouble(service)
         if let meter = store.reading(service)?.headline(at: store.now) ?? store.reading(service)?.meters.first(where: \.isHeadline) {
             // There is no line of its own for the sign-in here, and nothing else needs the user.
-            MeterRow(store: store, service: service, meter: meter, warning: trouble?.needsSignIn == true ? "потрібен вхід" : nil) { title }
+            MeterRow(store: store, service: service, meter: meter, warning: trouble?.needsSignIn == true ? t("потрібен вхід", "sign in") : nil) { title }
         } else {
             HStack(spacing: Column.gap) {
                 title
-                Text(trouble?.text ?? "Чекаю на відповідь…").font(.caption).foregroundStyle(trouble?.isWaiting ?? true ? Theme.quiet : Theme.warning)
+                Text(trouble?.text ?? t("Чекаю на відповідь…", "Waiting for an answer…")).font(.caption).foregroundStyle(trouble?.isWaiting ?? true ? Theme.quiet : Theme.warning)
                 Spacer(minLength: 0)
             }
             .font(.callout).lineLimit(1)
@@ -161,7 +161,7 @@ struct CreditsBlock: View {
     var body: some View {
         let services = store.services(in: .credits)
         VStack(alignment: .leading, spacing: 7) {
-            SectionTitle("Кредити API", note: store.dollars.map { "разом \(Format.money($0, "USD"))" })
+            SectionTitle(t("Кредити API", "API credits"), note: store.dollars.map { t("разом \(Format.money($0, "USD"))", "\(Format.money($0, "USD")) in total") })
             if style == .total {
                 CreditsTotal(store: store, services: services)
                 WhatIsMissing(store: store, services: services.filter { $0.group == .credits })
@@ -234,7 +234,7 @@ private struct CreditsTotal: View {
             .font(.caption).foregroundStyle(Theme.quiet).monospacedDigit()
         }
         ForEach(others) { part in
-            Text("Окремо: кредити \(part.service.name) \(part.balances.map(\.shortSum).joined(separator: ", "))")
+            Text(t("Окремо: кредити \(part.service.name) \(part.balances.map(\.shortSum).joined(separator: ", "))", "Apart: \(part.service.name) credits, \(part.balances.map(\.shortSum).joined(separator: ", "))"))
                 .font(.caption).foregroundStyle(Theme.quiet).monospacedDigit().help(help(part))
         }
     }
@@ -258,8 +258,8 @@ private struct CreditsTotal: View {
         let burning = parts.flatMap { part in part.balances.compactMap { $0.nextExpiry(after: store.now) }.filter(store.burnsSoon).map { (part.service, $0) } }
         guard let (service, grant) = burning.min(by: { $0.1.expiresAt! < $1.1.expiresAt! }) else { return nil }
         let total = parts.reduce(0) { $0 + $1.soon }
-        let first = "\(Format.money(grant.amount, "USD")) у \(service.name) \(Format.day(grant.expiresAt!, now: store.now))"
-        return total > grant.amount + 0.004 ? "За два тижні згорить \(Format.money(total, "USD")), найближче \(first)" : "Згорить \(first)"
+        let first = t("\(Format.money(grant.amount, "USD")) у \(service.name) \(Format.day(grant.expiresAt!, now: store.now))", "\(Format.money(grant.amount, "USD")) in \(service.name) on \(Format.day(grant.expiresAt!, now: store.now))")
+        return total > grant.amount + 0.004 ? t("За два тижні згорить \(Format.money(total, "USD")), найближче \(first)", "\(Format.money(total, "USD")) expires within two weeks, first \(first)") : t("Згорить \(first)", "Expires soon: \(first)")
     }
 }
 
@@ -277,12 +277,12 @@ private struct WhatIsMissing: View {
         } else {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !lapsed.isEmpty { Text("Потрібен новий вхід: \(names(lapsed))").foregroundStyle(Theme.warning) }
-                    if !missing.isEmpty { Text("Без даних: \(names(missing))").foregroundStyle(Theme.quiet) }
+                    if !lapsed.isEmpty { Text(t("Потрібен новий вхід: \(names(lapsed))", "Sign in again: \(names(lapsed))")).foregroundStyle(Theme.warning) }
+                    if !missing.isEmpty { Text(t("Без даних: \(names(missing))", "No data: \(names(missing))")).foregroundStyle(Theme.quiet) }
                 }
                 .font(.caption).lineLimit(1)
                 Spacer()
-                Button("Підключити") { store.openSettings(at: .services, with: openSettings) }.buttonStyle(.glass).controlSize(.small)
+                Button(t("Підключити", "Connect")) { store.openSettings(at: .services, with: openSettings) }.buttonStyle(.glass).controlSize(.small)
             }
         }
     }
@@ -298,10 +298,10 @@ private struct TypedNote: View {
     var body: some View {
         if let oldest = store.snapshot.manual.filter({ $0.service.group == .credits && store.arrangement.isOn($0.service) }).map(\.asOf).min() {
             HStack {
-                Label("внесено вручну \(Format.day(oldest, now: store.now))", systemImage: "pencil").font(.caption).foregroundStyle(Theme.quiet)
+                Label(t("внесено вручну \(Format.day(oldest, now: store.now))", "typed in by hand on \(Format.day(oldest, now: store.now))"), systemImage: "pencil").font(.caption).foregroundStyle(Theme.quiet)
                 Spacer()
-                Button("Підключити") { store.openSettings(at: .services, with: openSettings) }.buttonStyle(.glass).controlSize(.small)
-                    .accessibilityLabel("Відкрити підключення")
+                Button(t("Підключити", "Connect")) { store.openSettings(at: .services, with: openSettings) }.buttonStyle(.glass).controlSize(.small)
+                    .accessibilityLabel(t("Відкрити підключення", "Open the connections"))
             }
         }
     }
@@ -316,7 +316,7 @@ struct StudiosBlock: View {
     var body: some View {
         let services = store.services(in: .studios)
         VStack(alignment: .leading, spacing: 7) {
-            SectionTitle("Студії")
+            SectionTitle(t("Студії", "Studios"))
             if style == .tiles {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(services) { StudioCell(store: store, service: $0).frame(maxWidth: .infinity, alignment: .leading) }
@@ -363,7 +363,7 @@ private struct StudioCell: View {
             .opacity(store.isStale(service) ? 0.55 : 1)
             if store.snapshot[service].needsSignIn || reading == nil {
                 if store.refreshing.contains(service) {
-                    Text("Чекаю на відповідь…").font(.caption).foregroundStyle(Theme.quiet)
+                    Text(t("Чекаю на відповідь…", "Waiting for an answer…")).font(.caption).foregroundStyle(Theme.quiet)
                 } else {
                     ConnectButton(store: store, service: service).help(store.snapshot[service].problem ?? "")
                 }

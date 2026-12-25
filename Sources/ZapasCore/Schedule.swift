@@ -17,9 +17,9 @@ public enum RefreshRate: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .usual: "Звичайно, раз на 5–15 хв"
-        case .seldom: "Рідше, раз на 15–45 хв"
-        case .onlyOpened: "Лише коли відкрито панель"
+        case .usual: t("Звичайно, раз на 5–15 хв", "Usual, every 5–15 min")
+        case .seldom: t("Рідше, раз на 15–45 хв", "Less often, every 15–45 min")
+        case .onlyOpened: t("Лише коли відкрито панель", "Only when the panel is open")
         }
     }
 

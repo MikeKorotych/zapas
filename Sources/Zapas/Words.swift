@@ -16,22 +16,22 @@ extension Store {
         let record = snapshot[service]
         if record.needsSignIn, let problem = record.problem { return Trouble(text: problem, help: problem, needsSignIn: true) }
         guard let reading = record.reading else {
-            return Trouble(text: record.problem ?? "Чекаю на відповідь…", help: record.problem ?? "", isWaiting: record.problem == nil)
+            return Trouble(text: record.problem ?? t("Чекаю на відповідь…", "Waiting for an answer…"), help: record.problem ?? "", isWaiting: record.problem == nil)
         }
         guard isStale(service) else { return nil }
-        return Trouble(text: "станом на \(Format.moment(reading.takenAt, now: now).replacingOccurrences(of: "о ", with: ""))",
-                       help: record.problem ?? "Давно не оновлювалося")
+        return Trouble(text: t("станом на \(Format.moment(reading.takenAt, now: now).replacingOccurrences(of: "о ", with: ""))", "as of \(Format.moment(reading.takenAt, now: now).replacingOccurrences(of: "at ", with: ""))"),
+                       help: record.problem ?? t("Давно не оновлювалося", "Not updated for long"))
     }
 
     // MARK: Limits
 
     func resetText(_ meter: Meter) -> String {
         guard let resetsAt = meter.resetsAt else { return "" }
-        return meter.isOver(at: now) ? "оновився" : Format.duration(resetsAt.timeIntervalSince(now))
+        return meter.isOver(at: now) ? t("оновився", "reset") : Format.duration(resetsAt.timeIntervalSince(now))
     }
 
     func resetHelp(_ meter: Meter) -> String {
-        [meter.detail.map { "Лишилося \($0)" }, meter.resetsAt.map { "Оновиться \(Format.moment($0, now: now))" }].compactMap { $0 }.joined(separator: ". ")
+        [meter.detail.map { t("Лишилося \($0)", "\($0) left") }, meter.resetsAt.map { t("Оновиться \(Format.moment($0, now: now))", "Resets \(Format.moment($0, now: now))") }].compactMap { $0 }.joined(separator: ". ")
     }
 
     // MARK: Sums
@@ -46,21 +46,21 @@ extension Store {
 
     /// "до 27 груд.", "згоріло 24 груд."
     func termText(_ balance: Balance) -> String {
-        if let date = balance.nextExpiry(after: now)?.expiresAt { return "до \(Format.day(date, now: now))" }
-        return balance.burnedAt.map { "згоріло \(Format.day($0, now: now))" } ?? ""
+        if let date = balance.nextExpiry(after: now)?.expiresAt { return t("до \(Format.day(date, now: now))", "until \(Format.day(date, now: now))") }
+        return balance.burnedAt.map { t("згоріло \(Format.day($0, now: now))", "expired \(Format.day($0, now: now))") } ?? ""
     }
 
     func balanceHelp(_ balance: Balance, of service: ServiceID) -> String {
         var lines: [String] = []
         if let expiry = balance.nextExpiry(after: now), let date = expiry.expiresAt, expiry.amount < balance.amount - 0.004 {
-            let part = balance.unit == .credits ? "\(Format.count(expiry.amount)) кредитів" : Format.amount(Balance(id: "", amount: expiry.amount, unit: balance.unit))
-            lines.append("З них \(part) згорить \(Format.day(date, now: now))")
+            let part = balance.unit == .credits ? t("\(Format.count(expiry.amount)) кредитів", "\(Format.count(expiry.amount)) credits") : Format.amount(Balance(id: "", amount: expiry.amount, unit: balance.unit))
+            lines.append(t("З них \(part) згорить \(Format.day(date, now: now))", "\(part) of it expires \(Format.day(date, now: now))"))
         }
-        if let burnedAt = balance.burnedAt { lines.append("\(balance.amount > 0 ? "Частина згоріла" : "Згоріло") \(Format.moment(burnedAt, now: now))") }
+        if let burnedAt = balance.burnedAt { lines.append(t("\(balance.amount > 0 ? "Частина згоріла" : "Згоріло") \(Format.moment(burnedAt, now: now))", "\(balance.amount > 0 ? "A part expired" : "Expired") \(Format.moment(burnedAt, now: now))")) }
         if let typed = typed(balance, of: service) {
-            lines.append("Внесено вручну \(Format.day(typed.asOf, now: now))")
+            lines.append(t("Внесено вручну \(Format.day(typed.asOf, now: now))", "Typed in by hand on \(Format.day(typed.asOf, now: now))"))
         } else if let reading = snapshot[service].reading {
-            lines.append("Оновлено \(Format.moment(reading.takenAt, now: now))")
+            lines.append(t("Оновлено \(Format.moment(reading.takenAt, now: now))", "Updated \(Format.moment(reading.takenAt, now: now))"))
         }
         if let problem = snapshot[service].problem { lines.append(problem) }
         return lines.joined(separator: "\n")

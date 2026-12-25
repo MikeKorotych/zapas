@@ -2,12 +2,12 @@ import Foundation
 
 /// How numbers, money and time read on the screen.
 public enum Format {
-    static let ukrainian = Locale(identifier: "uk_UA")
+    private static var locale: Locale { Language.current.locale }
     private static let signs = ["USD": "$", "EUR": "€", "GBP": "£", "UAH": "₴"]
 
     /// "76 %", and never "0 %" while something is left.
     public static func percent(_ fraction: Double) -> String {
-        percentDigits(fraction) + " %"
+        percentDigits(fraction) + t(" %", "%")
     }
 
     /// The same without the sign, for the menu bar. A half goes down: the services round what is *used*, so 25,5 %
@@ -18,12 +18,12 @@ public enum Format {
     }
 
     public static func count(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0)).rounded(rule: .down).locale(ukrainian))
+        value.formatted(.number.precision(.fractionLength(0)).rounded(rule: .down).locale(locale))
     }
 
     /// "$12,50": the sign first, as in the services' own dashboards.
     public static func money(_ amount: Double, _ currency: String) -> String {
-        let digits = abs(amount).formatted(.number.precision(.fractionLength(2)).locale(ukrainian))
+        let digits = abs(amount).formatted(.number.precision(.fractionLength(2)).locale(locale))
         let minus = amount < -0.004 ? "−" : ""
         return signs[currency].map { minus + $0 + digits } ?? "\(minus)\(digits) \(currency)"
     }
@@ -39,17 +39,17 @@ public enum Format {
     public static func duration(_ seconds: TimeInterval) -> String {
         let minutes = Int(seconds / 60)
         let days = minutes / 1440, hours = minutes % 1440 / 60, rest = minutes % 60
-        if days >= 10 { return "\(days) дн" }
-        if days > 0 { return hours > 0 ? "\(days) дн \(hours) год" : "\(days) дн" }
-        if hours > 0 { return rest > 0 ? "\(hours) год \(rest) хв" : "\(hours) год" }
-        return minutes > 0 ? "\(minutes) хв" : "менше хвилини"
+        if days >= 10 { return t("\(days) дн", "\(days) d") }
+        if days > 0 { return hours > 0 ? t("\(days) дн \(hours) год", "\(days) d \(hours) h") : t("\(days) дн", "\(days) d") }
+        if hours > 0 { return rest > 0 ? t("\(hours) год \(rest) хв", "\(hours) h \(rest) min") : t("\(hours) год", "\(hours) h") }
+        return minutes > 0 ? t("\(minutes) хв", "\(minutes) min") : t("менше хвилини", "less than a minute")
     }
 
     /// "5 дн", "36 год", "12 хв": one number, for the menu bar.
     public static func brief(_ seconds: TimeInterval) -> String {
         let minutes = Int(seconds / 60)
-        if minutes >= 2 * 1440 { return "\(minutes / 1440) дн" }
-        return minutes >= 60 ? "\(minutes / 60) год" : "\(max(1, minutes)) хв"
+        if minutes >= 2 * 1440 { return t("\(minutes / 1440) дн", "\(minutes / 1440) d") }
+        return minutes >= 60 ? t("\(minutes / 60) год", "\(minutes / 60) h") : t("\(max(1, minutes)) хв", "\(max(1, minutes)) min")
     }
 
     /// "$96", "1520": whole and without spaces, for the menu bar.
@@ -62,20 +62,21 @@ public enum Format {
 
     /// "27 груд.", with the year only when it is not this one.
     public static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let style = Date.FormatStyle(locale: ukrainian, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
         guard calendar.component(.year, from: date) != calendar.component(.year, from: now) else { return date.formatted(style) }
-        return "\(date.formatted(style)) \(calendar.component(.year, from: date))"
+        return "\(date.formatted(style))\(t("", ",")) \(calendar.component(.year, from: date))"
     }
 
     /// "о 10:59" today, "27 груд. о 10:59" on another day
     public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let time = Date.FormatStyle(locale: ukrainian, calendar: calendar, timeZone: calendar.timeZone).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
-        return calendar.isDate(date, inSameDayAs: now) ? "о \(date.formatted(time))" : "\(day(date, now: now, calendar: calendar)) о \(date.formatted(time))"
+        let clock = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let time = Language.current == .ukrainian ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits) : clock.hour().minute()
+        return calendar.isDate(date, inSameDayAs: now) ? t("о \(date.formatted(time))", "at \(date.formatted(time))") : t("\(day(date, now: now, calendar: calendar)) о \(date.formatted(time))", "\(day(date, now: now, calendar: calendar)) at \(date.formatted(time))")
     }
 
-    /// "щойно", "7 хв тому", "2 дн тому"
+    /// t("щойно", "just now"), "7 хв тому", "2 дн тому"
     public static func age(_ date: Date, now: Date) -> String {
         let seconds = now.timeIntervalSince(date)
-        return seconds < 60 ? "щойно" : "\(duration(seconds)) тому"
+        return seconds < 60 ? t("щойно", "just now") : t("\(duration(seconds)) тому", "\(duration(seconds)) ago")
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZapasCore
 
-@Suite("What is worth a message")
+@Suite("What is worth a message", .inUkrainian)
 struct NoticeTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
     private static let hour: TimeInterval = 3600, day: TimeInterval = 86_400

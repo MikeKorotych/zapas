@@ -85,9 +85,9 @@ final class WebReader {
                 unclear += 1
                 if unclear >= 4 { throw error }
             }
-            if signedOut >= 6 { throw SourceError.signedOut("Потрібно увійти знову") }
+            if signedOut >= 6 { throw SourceError.signedOut(t("Потрібно увійти знову", "Sign in again")) }
         }
-        throw SourceError.failed("Сторінка не показала балансу")
+        throw SourceError.failed(t("Сторінка не показала балансу", "The page showed no balance"))
     }
 
     /// Signs out of the site as far as this app is concerned.

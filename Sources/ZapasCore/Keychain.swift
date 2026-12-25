@@ -24,7 +24,7 @@ public enum Keychain {
         let data = Data(value.utf8)
         let status = SecItemUpdate(query(account) as CFDictionary, [kSecValueData: data] as CFDictionary)
         guard status == errSecItemNotFound else { return status == errSecSuccess }
-        return SecItemAdd(query(account).merging([kSecValueData: data, kSecAttrLabel: "Запас: \(account)"]) { $1 } as CFDictionary, nil) == errSecSuccess
+        return SecItemAdd(query(account).merging([kSecValueData: data, kSecAttrLabel: "Zapas: \(account)"]) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 
     public static func delete(_ account: String) {

@@ -74,8 +74,8 @@ public struct Notice: Codable, Equatable, Sendable {
             // Another end means a new window. With the same end, or none until the first request, only a full limit is a sure sign.
             let isNewWindow = meter.resetsAt.map { $0.timeIntervalSince(was) > 30 * 60 } ?? false
             guard isNewWindow || meter.remaining >= 0.995 else { return nil }
-            return Notice(kind: .renewed, service: service, subject: meter.id, date: now, title: "\(service.name): ліміт оновили достроково",
-                          text: "\(meter.title): було \(Format.percent(before.remaining)), тепер \(Format.percent(meter.remaining)).")
+            return Notice(kind: .renewed, service: service, subject: meter.id, date: now, title: t("\(service.name): ліміт оновили достроково", "\(service.name): the limit was reset early"),
+                          text: t("\(meter.title): було \(Format.percent(before.remaining)), тепер \(Format.percent(meter.remaining)).", "\(meter.title): it was \(Format.percent(before.remaining)), now \(Format.percent(meter.remaining))."))
         }
     }
 
@@ -84,32 +84,32 @@ public struct Notice: Codable, Equatable, Sendable {
         func isSoon(_ date: Date) -> Bool { date.timeIntervalSince(now) <= Double(settings.daysBefore) * 86_400 }
         func notice(_ subject: String, _ date: Date, _ title: String) -> Notice {
             Notice(kind: .burning, service: service, subject: subject, date: date, title: title,
-                   text: "\(Format.moment(date, now: now).capitalizedFirst), за \(Format.duration(date.timeIntervalSince(now))).")
+                   text: t("\(Format.moment(date, now: now).capitalizedFirst), за \(Format.duration(date.timeIntervalSince(now))).", "\(Format.moment(date, now: now).capitalizedFirst), in \(Format.duration(date.timeIntervalSince(now)))."))
         }
-        let reset = reading.nextResetToBurn(after: now).flatMap { isSoon($0) ? notice("reset", $0, "\(service.name): згорить скидання ліміту") : nil }
+        let reset = reading.nextResetToBurn(after: now).flatMap { isSoon($0) ? notice("reset", $0, t("\(service.name): згорить скидання ліміту", "\(service.name): a saved limit reset expires")) : nil }
         return [reset].compactMap { $0 } + reading.balances.compactMap { balance in
             guard let next = balance.nextExpiry(after: now), let date = next.expiresAt, next.amount >= 1, isSoon(date) else { return nil }
             let sum = switch balance.unit {
             case .money(let currency): Format.money(next.amount, currency)
-            case .credits: "\(Format.count(next.amount)) кредитів"
+            case .credits: t("\(Format.count(next.amount)) кредитів", "\(Format.count(next.amount)) credits")
             }
             let whose = balance.title.map { ", \($0)" } ?? ""
-            return notice(balance.id, date, "\(service.name)\(whose): згорить \(sum)")
+            return notice(balance.id, date, t("\(service.name)\(whose): згорить \(sum)", "\(service.name)\(whose): \(sum) expires"))
         }
     }
 
     private static func low(_ meter: Meter, _ service: ServiceID, _ settings: NoticeSettings, _ now: Date) -> Notice? {
         guard settings.low, meter.remaining <= settings.lowLimit, let resetsAt = meter.resetsAt else { return nil }
-        let left = meter.remaining > 0 ? "лишилося \(Format.percent(meter.remaining))" : "ліміт вичерпано"
+        let left = meter.remaining > 0 ? t("лишилося \(Format.percent(meter.remaining))", "\(Format.percent(meter.remaining)) left") : t("ліміт вичерпано", "limit used up")
         return Notice(kind: .low, service: service, subject: meter.id, date: resetsAt, title: "\(service.name): \(left)",
-                      text: "\(meter.title). Оновиться \(Format.moment(resetsAt, now: now)), за \(Format.duration(resetsAt.timeIntervalSince(now))).")
+                      text: t("\(meter.title). Оновиться \(Format.moment(resetsAt, now: now)), за \(Format.duration(resetsAt.timeIntervalSince(now))).", "\(meter.title). Resets \(Format.moment(resetsAt, now: now)), in \(Format.duration(resetsAt.timeIntervalSince(now)))."))
     }
 
     /// Only a fresh one: after a night with the lid closed it is still news, after a week away it is not.
     private static func renewed(_ meter: Meter, _ service: ServiceID, _ settings: NoticeSettings, _ now: Date) -> Notice? {
         guard let resetsAt = meter.resetsAt, now.timeIntervalSince(resetsAt) < 12 * 3600, meter.remaining < 0.995, settings.wants(meter) else { return nil }
-        return Notice(kind: .renewed, service: service, subject: meter.id, date: resetsAt, title: "\(service.name): ліміт знову повний",
-                      text: "\(meter.title): перед оновленням лишалося \(Format.percent(meter.remaining)).")
+        return Notice(kind: .renewed, service: service, subject: meter.id, date: resetsAt, title: t("\(service.name): ліміт знову повний", "\(service.name): the limit is full again"),
+                      text: t("\(meter.title): перед оновленням лишалося \(Format.percent(meter.remaining)).", "\(meter.title): \(Format.percent(meter.remaining)) was left before the reset."))
     }
 }
 
@@ -122,7 +122,7 @@ extension NoticeSettings {
 
 extension Meter {
     /// A window of hours, not of days. The title is the only place where every service says it.
-    public var isShort: Bool { title.hasSuffix(" год") }
+    public var isShort: Bool { title.hasSuffix(" год") || title.hasSuffix(" h") }
 }
 
 extension String {
