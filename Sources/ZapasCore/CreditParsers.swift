@@ -107,8 +107,9 @@ public enum GoogleCloudParser {
     /// The `batchexecute` answer to `Ro0AYc`: lines with lengths and lines with JSON, taking turns.
     public static func reading(_ data: Data, at now: Date) throws -> Reading {
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n").filter { $0.hasPrefix("[") }
-        let entry = lines.lazy.compactMap { try? JSON(data: Data($0.utf8)) }.flatMap(\.array)
-            .first { $0[0].string == "wrb.fr" && $0[1].string == "Ro0AYc" }
+        // In steps and with a written type: older compilers give up on the single expression.
+        let entries: [JSON] = lines.compactMap { try? JSON(data: Data($0.utf8)) }.flatMap { $0.array }
+        let entry = entries.first { $0[0].string == "wrb.fr" && $0[1].string == "Ro0AYc" }
         guard let payload = entry?[2].string else { throw SourceError.unreadable(t("Google не показав бонусів", "Google showed no benefits")) }
 
         var totals: [String: Balance] = [:]
