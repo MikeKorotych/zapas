@@ -38,6 +38,11 @@ private let kyiv: Calendar = {
         #expect(attempts.failures == 0)
     }
 
+    @Test func theRateSlowsDownOnlyTheBackground() {
+        #expect(RefreshRate.usual.pace(pace).background == 900 && RefreshRate.seldom.pace(pace).background == 2700)
+        #expect(RefreshRate.seldom.pace(pace).opened == 300 && RefreshRate.seldom.pace(pace).byHand == 180)
+    }
+
     @Test func aClockMovedBackDoesNotFreezeTheApp() {
         #expect(Attempts(last: now.addingTimeInterval(86_400)).isDue(at: now, pace: pace, trigger: .background))
     }
@@ -64,6 +69,14 @@ private let kyiv: Calendar = {
         #expect(items[2].text.contains("(First)"))
     }
 
+    @Test func aSavedResetBurnsLikeMoney() {
+        let soon = now.addingTimeInterval(2 * 86_400 + 3600)
+        let reading = Reading(takenAt: now, resetsBurnAt: [now.addingTimeInterval(-60), soon.addingTimeInterval(86_400), soon])
+        let items = Attention.items([.codex: reading], now: now)
+        #expect(items.map(\.deadline) == [soon] && items[0].text.hasPrefix("скидання ліміту згорить ") && items[0].text.hasSuffix("за 2 дн 1 год"))
+        #expect(Attention.items([.codex: Reading(takenAt: now, resetsBurnAt: [now.addingTimeInterval(30 * 86_400)])], now: now).isEmpty)
+    }
+
     @Test func packsOfOneDayBurnTogether() {
         let day = date("2026-12-27T00:00:00Z")
         let balance = Balance(id: "a", amount: 30, unit: .money("USD"), grants: [
@@ -72,6 +85,10 @@ private let kyiv: Calendar = {
         #expect(balance.nextExpiry(after: now)?.amount == 12)
         #expect(balance.nextExpiry(after: day.addingTimeInterval(4000))?.amount == 18)
         #expect(balance.nextExpiry(after: day.addingTimeInterval(200_000)) == nil)
+        // Over several days, and never more than there is.
+        #expect(balance.burning(after: now, before: day.addingTimeInterval(80_000)) == 12)
+        #expect(balance.burning(after: now, before: day.addingTimeInterval(100_000)) == 30)
+        #expect(Balance(id: "a", amount: 20, unit: .credits, grants: balance.grants).burning(after: now, before: .distantFuture) == 20)
     }
 }
 
@@ -88,6 +105,14 @@ private let kyiv: Calendar = {
         #expect(Format.money(-3.5, "USD") == "−$3,50")
         #expect(Format.money(12, "PLN") == "12,00 PLN")
         #expect(Format.count(2345.9) == "2\u{00A0}345")
+    }
+
+    @Test func briefForTheMenuBar() {
+        #expect(Format.brief(5.9 * 86_400) == "5 дн" && Format.brief(47.5 * 3600) == "47 год" && Format.brief(3600) == "1 год")
+        #expect(Format.brief(59 * 60 + 59) == "59 хв" && Format.brief(5) == "1 хв")
+        #expect(Format.brief(Balance(id: "a", amount: 2400, unit: .credits, worth: 96.9)) == "$96")
+        #expect(Format.brief(Balance(id: "a", amount: 12_345.6, unit: .credits)) == "12345")
+        #expect(Format.brief(Balance(id: "a", amount: 7.99, unit: .money("EUR"))) == "€7" && Format.brief(Balance(id: "a", amount: 7, unit: .money("PLN"))) == "7 PLN")
     }
 
     @Test func time() {

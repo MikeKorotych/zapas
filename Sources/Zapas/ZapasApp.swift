@@ -12,38 +12,40 @@ struct ZapasApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Підключення", id: "connections") {
-            ConnectionsView(store: store)
-                .modifier(InTheDock())
+        Settings {
+            SettingsView(store: store).modifier(InTheDock()).preferredColorScheme(Self.scheme)
         }
-        .windowResizability(.contentSize)
-        .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(.suppressed)
 
-        // `--panel [--demo] [--light] [--offline]`: how the panel is checked by screenshot
+        // The same panel for a click on a notification: SwiftUI cannot open the one of the menu bar item, and macOS may
+        // have hidden the item itself. `--panel [--demo] [--arrangement '{…}'] [--light] [--offline]` opens it too, for screenshots.
         Window("Запас", id: "panel") {
-            PanelView(store: store).preferredColorScheme(CommandLine.arguments.contains("--light") ? .light : nil)
+            PanelView(store: store).modifier(InTheDock()).preferredColorScheme(Self.scheme)
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
     }
+
+    private static let scheme: ColorScheme? = CommandLine.arguments.contains("--light") ? .light : nil
 }
 
 private struct MenuBarLabel: View {
     @ObservedObject var store: Store
-    @AppStorage(StatusImage.compactKey) private var isCompact = true
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let items = ServiceID.menuBar.map { service in
-            StatusImage.Item(service: service, remaining: store.reading(service)?.headline(at: store.now)?.remaining, isStale: store.isStale(service))
-        }
-        let image = StatusImage.make(items, isCompact: isCompact)
+        let image = StatusImage.make(StatusImage.items(store), style: store.arrangement.barStyle)
         Image(nsImage: image)
             .accessibilityLabel(image.accessibilityDescription ?? "Запас")
             .onAppear {
-                for id in ["panel", "connections"] where CommandLine.arguments.contains("--\(id)") { openWindow(id: id) }
+                store.notifier.openPanel = { openWindow(id: "panel") }
+                let arguments = CommandLine.arguments
+                if arguments.contains("--panel") { openWindow(id: "panel") }
+                // `--settings [panel|bar|services|general]`
+                if let flag = arguments.firstIndex(of: "--settings") {
+                    store.openSettings(at: arguments.dropFirst(flag + 1).first.flatMap(SettingsTab.init) ?? .panel, with: openSettings)
+                }
             }
     }
 }

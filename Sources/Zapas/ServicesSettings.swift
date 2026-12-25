@@ -1,35 +1,57 @@
 import SwiftUI
 import ZapasCore
 
-/// Where every number comes from, and the only place to connect, disconnect or type one in.
-struct ConnectionsView: View {
+/// Which services there are, where the numbers of each come from, and the only place to connect one or to type a sum in.
+struct ServicesSettings: View {
     @ObservedObject var store: Store
+    @StateObject private var order = DragOrder<ServiceID>()
 
     var body: some View {
         Form {
             Section {
-                ForEach(ServiceID.menuBar) { ToolRow(store: store, service: $0, hint: Self.tools[$0] ?? "") }
+                Text("""
+                Сервіс без позначки зникає звідусіль: його не питають, не рахують у сумі й про нього не попереджають. \
+                Ключ і вхід лишаються. На панелі сервіси стоять у тому самому порядку, що й тут.
+                """)
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
+                rows(.subscription)
             } header: { Text("Підписки") } footer: {
                 Text("Ліміти питає офіційна програма кожного сервісу, у якій ви вже увійшли. «Запас» не бачить її ключів.")
             }
-            Section("Кредити API") {
-                ForEach([ServiceID.claudeAPI, .openAI, .googleCloud]) { SiteRow(store: store, service: $0) }
-                KeyRow(store: store, service: .openRouter, hint: "openrouter.ai/settings/keys")
-            }
-            Section("Студії") {
-                KeyRow(store: store, service: .elevenLabs, hint: "потрібне право User: Read")
-                HiggsfieldRow(store: store)
-                SiteRow(store: store, service: .miniMax)
-            }
+            Section("Кредити API") { rows(.credits) }
+            Section("Студії") { rows(.studio) }
             ManualSection(store: store)
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 720)
     }
 
-    private static let tools: [ServiceID: String] = [
-        .claude: "claude", .codex: "codex", .antigravity: "agy", .grok: "grok",
-    ]
+    /// In the order of the panel, which is changed here.
+    private func rows(_ group: ServiceGroup) -> some View {
+        let services = store.arrangement.services(group)
+        return ForEach(services) { service in
+            HStack(spacing: 8) {
+                DragHandle(id: service, name: service.name, ids: services, order: order) { store.arrangement.move($0, to: $1) }
+                row(service)
+            }
+            .row(service, in: order)
+        }
+    }
+
+    @ViewBuilder private func row(_ service: ServiceID) -> some View {
+        switch service {
+        case .claude: ToolRow(store: store, service: service, tool: "claude")
+        case .codex: ToolRow(store: store, service: service, tool: "codex")
+        case .antigravity: ToolRow(store: store, service: service, tool: "agy")
+        case .grok: ToolRow(store: store, service: service, tool: "grok")
+        case .claudeAPI, .openAI, .googleCloud, .miniMax: SiteRow(store: store, service: service)
+        case .openRouter: KeyRow(store: store, service: service, hint: "openrouter.ai/settings/keys")
+        case .elevenLabs: KeyRow(store: store, service: service, hint: "потрібне право User: Read")
+        case .higgsfield: HiggsfieldRow(store: store)
+        }
+    }
 }
 
 /// «оновлено 2 хв тому» or what is wrong.
@@ -39,7 +61,9 @@ private struct StatusText: View {
 
     var body: some View {
         let record = store.snapshot[service]
-        if store.refreshing.contains(service) {
+        if !store.arrangement.isOn(service) {
+            Text("Вимкнено").foregroundStyle(.secondary)
+        } else if store.refreshing.contains(service) {
             Text("Перевіряю…").foregroundStyle(.secondary)
         } else if let problem = record.problem {
             Text(problem).foregroundStyle(Theme.warning)
@@ -56,12 +80,15 @@ private struct Named<Control: View>: View {
     @ViewBuilder let control: Control
 
     var body: some View {
+        let isOn = store.arrangement.isOn(service)
         HStack(spacing: 10) {
-            ServiceIcon(service: service, size: 18).frame(width: 22)
+            Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.checkbox).labelsHidden()
+                .help(isOn ? "Вимкнути \(service.name)" : "Увімкнути \(service.name)")
+            ServiceIcon(service: service, size: 18).frame(width: 22).opacity(isOn ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(service.name)
                 HStack(spacing: 6) {
-                    if !hint.isEmpty { Text(hint).foregroundStyle(.secondary) }
+                    if isOn, !hint.isEmpty { Text(hint).foregroundStyle(.secondary) }
                     StatusText(store: store, service: service)
                 }
                 .font(.caption)
@@ -75,10 +102,10 @@ private struct Named<Control: View>: View {
 private struct ToolRow: View {
     @ObservedObject var store: Store
     let service: ServiceID
-    let hint: String
+    let tool: String
 
     var body: some View {
-        Named(store: store, service: service, hint: "через \(hint)") { EmptyView() }
+        Named(store: store, service: service, hint: "через \(tool)") { EmptyView() }
     }
 }
 

@@ -1,0 +1,196 @@
+import Foundation
+import Testing
+@testable import ZapasCore
+
+@Suite("What the user chose to see")
+struct ArrangementTests {
+    @Test func everythingIsThereAtFirst() {
+        let arrangement = Arrangement()
+        #expect(arrangement.items.map(\.block) == Block.allCases && arrangement.items.allSatisfy(\.isShown))
+        #expect(arrangement.items.map(\.style) == [.card, .bars, .list, .list])
+        #expect(arrangement.watched == ServiceID.allCases)
+        #expect(arrangement.inBar == ServiceID.menuBar)
+    }
+
+    private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// Dollars that burn in two days, at every named service.
+    private static func burning(_ services: ServiceID...) -> Snapshot {
+        var snapshot = Snapshot()
+        for service in services {
+            snapshot[service].reading = Reading(takenAt: now, balances: [
+                Balance(id: "a", amount: 10, unit: .money("USD"), grants: [Grant(amount: 10, expiresAt: now.addingTimeInterval(2 * 86_400))]),
+            ])
+        }
+        return snapshot
+    }
+
+    @Test("A hidden block is only not drawn: its services are still watched and warned about")
+    func hiddenBlock() {
+        let snapshot = Self.burning(.claudeAPI)
+        var arrangement = Arrangement()
+        arrangement.setShown(.credits, false)
+        #expect(snapshot.blocks(of: arrangement, at: Self.now).map(\.block) == [.attention, .subscriptions, .studios])
+        #expect(snapshot.attention(of: arrangement, at: Self.now).map(\.service) == [.claudeAPI])
+        #expect(arrangement.watched == ServiceID.allCases)
+        #expect(arrangement.inBar == ServiceID.menuBar)
+    }
+
+    @Test("A service that is switched off is gone everywhere, whatever is chosen for the menu bar")
+    func serviceOff() {
+        var arrangement = Arrangement()
+        arrangement.setOn(.grok, false)
+        arrangement.setOn(.openRouter, false)
+        arrangement.setInBar(.codex, false)
+        #expect(!arrangement.watched.contains(.grok) && !arrangement.watched(.credits).contains(.openRouter))
+        #expect(arrangement.inBar == [.claude, .antigravity])
+        arrangement.setOn(.grok, true)
+        #expect(arrangement.inBar == [.claude, .antigravity, .grok])
+        // Codex is only out of the menu bar.
+        #expect(arrangement.watched(.subscription) == [.claude, .codex, .antigravity, .grok])
+    }
+
+    @Test("A service that is switched off takes its warning with it, and with the last warning goes the whole card")
+    func warningOfServiceOff() {
+        let snapshot = Self.burning(.claudeAPI, .openAI)
+        var arrangement = Arrangement()
+        arrangement.setOn(.claudeAPI, false)
+        #expect(snapshot.attention(of: arrangement, at: Self.now).map(\.service) == [.openAI])
+        arrangement.setOn(.openAI, false)
+        #expect(snapshot.blocks(of: arrangement, at: Self.now).map(\.block) == [.subscriptions, .credits, .studios])
+    }
+
+    @Test("A block without a single service is not drawn")
+    func emptyBlocks() {
+        var arrangement = Arrangement()
+        ServiceID.allCases.filter { $0.group == .studio }.forEach { arrangement.setOn($0, false) }
+        #expect(Snapshot().blocks(of: arrangement, at: Self.now).map(\.block) == [.subscriptions, .credits])
+        Block.allCases.forEach { arrangement.setShown($0, false) }
+        #expect(Self.burning(.claudeAPI).blocks(of: arrangement, at: Self.now).isEmpty)
+    }
+
+    @Test("The credits of a subscription keep the block when every API is switched off, and go away with the subscription")
+    func wallets() {
+        let snapshot = Self.burning(.codex)
+        var arrangement = Arrangement()
+        #expect(snapshot.services(in: .credits, of: arrangement, at: Self.now) == [.claudeAPI, .openAI, .googleCloud, .openRouter, .codex])
+        ServiceID.allCases.filter { $0.group == .credits }.forEach { arrangement.setOn($0, false) }
+        #expect(snapshot.services(in: .credits, of: arrangement, at: Self.now) == [.codex])
+        #expect(snapshot.blocks(of: arrangement, at: Self.now).contains { $0.block == .credits })
+        arrangement.setOn(.codex, false)
+        #expect(!snapshot.blocks(of: arrangement, at: Self.now).contains { $0.block == .credits })
+    }
+
+    @Test func moving() {
+        var arrangement = Arrangement()
+        arrangement.move(.studios, to: .subscriptions)
+        #expect(arrangement.items.map(\.block) == [.attention, .studios, .subscriptions, .credits])
+        arrangement.move(.attention, to: .credits)
+        #expect(arrangement.items.map(\.block) == [.studios, .subscriptions, .credits, .attention])
+        #expect(!arrangement.isPanelUntouched)
+        arrangement.setOn(.grok, false)
+        arrangement.resetPanel()
+        // The look starts over; which services there are does not.
+        #expect(arrangement.isPanelUntouched && arrangement.off == [.grok])
+    }
+
+    @Test("Services change places everywhere at once, past those that are switched off")
+    func movingServices() {
+        var arrangement = Arrangement()
+        arrangement.setOn(.codex, false)
+        arrangement.move(.grok, to: .claude)
+        #expect(arrangement.services(.subscription) == [.grok, .claude, .codex, .antigravity])
+        arrangement.move(.claude, to: .antigravity)
+        #expect(arrangement.watched(.subscription) == [.grok, .antigravity, .claude] && arrangement.inBar == [.grok, .antigravity, .claude])
+        arrangement.move(.openRouter, to: .openAI)
+        #expect(arrangement.services(.credits) == [.claudeAPI, .openRouter, .openAI, .googleCloud])
+        #expect(arrangement.services(.studio) == [.elevenLabs, .higgsfield, .miniMax])
+        #expect(Self.burning(.claudeAPI, .openRouter).services(in: .credits, of: arrangement, at: Self.now).prefix(2) == [.claudeAPI, .openRouter])
+        // One the saved order has never heard of goes to its usual place, and no service is there twice.
+        #expect(Arrangement(order: [.grok, .grok, .miniMax]).services(.subscription) == [.claude, .codex, .antigravity, .grok])
+        #expect(Set(Arrangement(order: [.grok, .miniMax]).order) == Set(ServiceID.allCases))
+    }
+
+    /// A short window with 60 % left, a long one with 20 %, one of a single model with nothing, and a wallet.
+    private static var limits: Snapshot {
+        var snapshot = Snapshot()
+        snapshot[.codex].reading = Reading(takenAt: now, meters: [
+            Meter(id: "5h", title: "5 год", remaining: 0.6, resetsAt: now.addingTimeInterval(3 * 3600), isHeadline: true),
+            Meter(id: "7d", title: "Тиждень", remaining: 0.2, resetsAt: now.addingTimeInterval(4 * 86_400), isHeadline: true),
+            Meter(id: "model", title: "Spark", remaining: 0, resetsAt: now.addingTimeInterval(86_400), isHeadline: false),
+        ], balances: [Balance(id: "c", amount: 2400, unit: .credits, worth: 96.4)])
+        return snapshot
+    }
+
+    @Test("The menu bar shows the tightest limit until the user picks others")
+    func barChoices() {
+        var arrangement = Arrangement()
+        func values(at time: Date = Self.now) -> [BarValue] { Self.limits.barValues(.codex, of: arrangement, at: time) }
+        #expect(values() == [.limit(0.2)])
+        arrangement.setBarChoice(.codex, BarChoice(limits: ["model", "5h"], reset: true, credits: true))
+        // In the order of the service, and the time is of the nearest one.
+        #expect(values() == [.limit(0.6), .limit(0), .text("3 год"), .text("$96")])
+        // A window that has started over has no number until the next answer.
+        #expect(values(at: Self.now.addingTimeInterval(4 * 3600)) == [.limit(nil), .limit(0), .text("20 год"), .text("$96")])
+        // The plan has lost the chosen window.
+        arrangement.setBarChoice(.codex, BarChoice(limits: ["gone"]))
+        #expect(values() == [.limit(0.2)])
+        #expect(Self.limits.barValues(.grok, of: arrangement, at: Self.now) == [.limit(nil)])
+        arrangement.setBarChoice(.codex, BarChoice())
+        #expect(arrangement == Arrangement())
+    }
+
+    @Test("A style of another block is refused")
+    func foreignStyle() {
+        var arrangement = Arrangement()
+        arrangement.setStyle(.credits, .rings)
+        #expect(arrangement[.credits].style == .list)
+        arrangement.setStyle(.credits, .total)
+        #expect(arrangement[.credits].style == .total)
+        #expect(Arrangement.Item(.studios, style: .card).style == .list)
+    }
+
+    @Test func savedAndReadBack() throws {
+        var arrangement = Arrangement()
+        arrangement.setStyle(.subscriptions, .rings)
+        arrangement.setShown(.studios, false)
+        arrangement.move(.credits, to: .subscriptions)
+        arrangement.move(.grok, to: .codex)
+        arrangement.setBarChoice(.claude, BarChoice(limits: ["7d", "5h"], reset: true))
+        arrangement.setOn(.miniMax, false)
+        arrangement.setInBar(.grok, false)
+        arrangement.barStyle = .levels
+        #expect(try JSONDecoder().decode(Arrangement.self, from: JSONEncoder().encode(arrangement)) == arrangement)
+    }
+
+    @Test("What another version of the app has saved loses only what this one does not know")
+    func otherVersions() throws {
+        func read(_ text: String) throws -> Arrangement { try JSONDecoder().decode(Arrangement.self, from: Data(text.utf8)) }
+        let newer = try read("""
+        {"items":[{"block":"weather","isShown":true,"style":"sun"},{"block":"credits","isShown":false,"style":"globe"},
+         {"block":"attention"},{"block":"credits","isShown":true}],"barStyle":"hologram","off":["grok","someoneNew"],"offInBar":7}
+        """)
+        #expect(newer.items.map(\.block).sorted { $0.rawValue < $1.rawValue } == [.attention, .credits, .studios, .subscriptions])
+        #expect(!newer[.credits].isShown && newer[.credits].style == .list)
+        #expect(newer.barStyle == .twoRows && newer.off == [.grok] && newer.offInBar.isEmpty)
+        let odd = try read(#"{"order":["miniMax","someoneNew","grok"],"barChoices":{"claude":{"limits":["7d"],"colour":"red"},"someoneNew":{},"codex":{"reset":true}}}"#)
+        #expect(odd.barChoice(.claude) == BarChoice(limits: ["7d"]) && odd.barChoice(.codex) == BarChoice(reset: true) && odd.barChoices.count == 2)
+        #expect(odd.order.count == ServiceID.allCases.count)
+        #expect(try read(#"{"order":1,"barChoices":[]}"#) == Arrangement())
+        #expect(try read("{}") == Arrangement())
+        #expect(try read(#"{"items":"broken"}"#) == Arrangement())
+    }
+
+    @Test("The total counts only the services that are switched on")
+    func total() {
+        let now = Self.now
+        var snapshot = Snapshot()
+        for (service, amount) in [(ServiceID.claudeAPI, 10.0), (.openAI, 5), (.openRouter, 2)] {
+            snapshot[service].reading = Reading(takenAt: now, balances: [Balance(id: "a", amount: amount, unit: .money("USD"))])
+        }
+        var arrangement = Arrangement()
+        #expect(snapshot.dollars(at: now, in: arrangement.watched) == 17)
+        arrangement.setOn(.openAI, false)
+        #expect(snapshot.dollars(at: now, in: arrangement.watched) == 12)
+    }
+}

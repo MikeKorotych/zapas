@@ -67,6 +67,18 @@ private let now = date("2026-12-24T16:00:00Z")
         #expect(reading.notes == ["Скидань ліміту в запасі: 2"])
     }
 
+    @Test func codexSavedResetsKeepTheirExpiry() throws {
+        let reading = try CodexParser.reading(json(#"""
+        {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":10080,"resetsAt":1798419949},"planType":"pro"},
+         "rateLimitResetCredits":{"availableCount":3,"credits":[
+          {"id":"a","resetType":"codexRateLimits","status":"available","grantedAt":1797000000,"expiresAt":1799000000},
+          {"id":"b","resetType":"codexRateLimits","status":"available","grantedAt":1797000000,"expiresAt":null},
+          {"id":"c","resetType":"codexRateLimits","status":"redeemed","grantedAt":1797000000,"expiresAt":1798500000}]}}
+        """#), at: now)
+        #expect(reading.notes == ["Скидань ліміту в запасі: 3"])
+        #expect(reading.resetsBurnAt == [Date(timeIntervalSince1970: 1_799_000_000)])
+    }
+
     @Test func codexShortWindowComesFirst() throws {
         let reading = try CodexParser.reading(json(#"""
         {"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1798130000},"secondary":{"usedPercent":60,"windowDurationMins":10080,"resetsAt":1798419949},

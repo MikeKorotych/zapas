@@ -72,7 +72,8 @@ public struct Meter: Codable, Equatable, Sendable, Identifiable {
     public init(id: String, title: String, remaining: Double, resetsAt: Date? = nil, isHeadline: Bool, detail: String? = nil) {
         self.id = id
         self.title = title
-        self.remaining = min(1, max(0, remaining))
+        // 1 − 0.85 is a little more than 0.15, and a limit of exactly 15 % would not count as low.
+        self.remaining = (min(1, max(0, remaining)) * 10_000).rounded() / 10_000
         self.resetsAt = resetsAt
         self.isHeadline = isHeadline
         self.detail = detail
@@ -130,6 +131,11 @@ public struct Balance: Codable, Equatable, Sendable, Identifiable {
         return Grant(amount: min(amount, sameDay.reduce(0) { $0 + $1.amount }), expiresAt: first)
     }
 
+    /// How much of it burns before a certain day, on however many days.
+    public func burning(after now: Date, before end: Date) -> Double {
+        min(amount, grants.filter { grant in grant.expiresAt.map { $0 > now && $0 < end } ?? false }.reduce(0) { $0 + $1.amount })
+    }
+
     /// What is left of it now. Only what burned after the reading is taken away: the service itself has already left
     /// out everything older.
     public func settled(readAt: Date, now: Date) -> Balance {
@@ -152,14 +158,21 @@ public struct Reading: Codable, Equatable, Sendable {
     public var balances: [Balance]
     /// Short facts that fit neither a meter nor a balance.
     public var notes: [String]
+    /// When the saved up limit resets burn, one date for each. Optional, or the readings saved before it was here
+    /// could not be read.
+    public var resetsBurnAt: [Date]?
 
-    public init(takenAt: Date, plan: String? = nil, meters: [Meter] = [], balances: [Balance] = [], notes: [String] = []) {
+    public init(takenAt: Date, plan: String? = nil, meters: [Meter] = [], balances: [Balance] = [], notes: [String] = [], resetsBurnAt: [Date]? = nil) {
         self.takenAt = takenAt
         self.plan = plan
         self.meters = meters
         self.balances = balances
         self.notes = notes
+        self.resetsBurnAt = resetsBurnAt
     }
+
+    /// The nearest day a saved up reset burns.
+    public func nextResetToBurn(after now: Date) -> Date? { resetsBurnAt?.filter { $0 > now }.min() }
 
     /// The tightest window that can stop the whole service, or nothing when every such window has started over.
     public func headline(at now: Date) -> Meter? {

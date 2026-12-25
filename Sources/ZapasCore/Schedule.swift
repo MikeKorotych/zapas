@@ -9,6 +9,28 @@ public enum Trigger: Sendable {
     case byHand
 }
 
+/// How often to ask when nobody is looking. Every question to a subscription starts its command-line tool.
+public enum RefreshRate: String, Codable, CaseIterable, Sendable, Identifiable {
+    case usual, seldom, onlyOpened
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .usual: "Звичайно, раз на 5–15 хв"
+        case .seldom: "Рідше, раз на 15–45 хв"
+        case .onlyOpened: "Лише коли відкрито панель"
+        }
+    }
+
+    /// The pace of a service with this rate. Opening the panel and the button work as always.
+    public func pace(_ usual: Pace) -> Pace {
+        var pace = usual
+        if self == .seldom { pace.background *= 3 }
+        return pace
+    }
+}
+
 /// How long the last answer counts as fresh, for each reason to ask.
 public struct Pace: Sendable {
     public var background: TimeInterval

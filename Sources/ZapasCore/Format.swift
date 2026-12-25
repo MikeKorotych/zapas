@@ -3,6 +3,7 @@ import Foundation
 /// How numbers, money and time read on the screen.
 public enum Format {
     static let ukrainian = Locale(identifier: "uk_UA")
+    private static let signs = ["USD": "$", "EUR": "€", "GBP": "£", "UAH": "₴"]
 
     /// "76 %", and never "0 %" while something is left.
     public static func percent(_ fraction: Double) -> String {
@@ -24,7 +25,6 @@ public enum Format {
     public static func money(_ amount: Double, _ currency: String) -> String {
         let digits = abs(amount).formatted(.number.precision(.fractionLength(2)).locale(ukrainian))
         let minus = amount < -0.004 ? "−" : ""
-        let signs = ["USD": "$", "EUR": "€", "GBP": "£", "UAH": "₴"]
         return signs[currency].map { minus + $0 + digits } ?? "\(minus)\(digits) \(currency)"
     }
 
@@ -43,6 +43,21 @@ public enum Format {
         if days > 0 { return hours > 0 ? "\(days) дн \(hours) год" : "\(days) дн" }
         if hours > 0 { return rest > 0 ? "\(hours) год \(rest) хв" : "\(hours) год" }
         return minutes > 0 ? "\(minutes) хв" : "менше хвилини"
+    }
+
+    /// "5 дн", "36 год", "12 хв": one number, for the menu bar.
+    public static func brief(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60)
+        if minutes >= 2 * 1440 { return "\(minutes / 1440) дн" }
+        return minutes >= 60 ? "\(minutes / 60) год" : "\(max(1, minutes)) хв"
+    }
+
+    /// "$96", "1520": whole and without spaces, for the menu bar.
+    public static func brief(_ balance: Balance) -> String {
+        func whole(_ value: Double) -> String { String(Int(value.rounded(.down))) }
+        if let worth = balance.worth { return "$" + whole(worth) }
+        guard case .money(let currency) = balance.unit else { return whole(balance.amount) }
+        return signs[currency].map { $0 + whole(balance.amount) } ?? "\(whole(balance.amount)) \(currency)"
     }
 
     /// "27 груд.", with the year only when it is not this one.

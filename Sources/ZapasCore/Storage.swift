@@ -38,8 +38,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     }
 
     /// Dollars that can be spent on API requests. Codex credits are left out: they only work inside Codex.
-    public func dollars(at now: Date) -> Double? {
-        let sums = ServiceID.allCases.flatMap { reading($0, at: now)?.balances ?? [] }.filter { $0.unit == .money("USD") }.map(\.amount)
+    public func dollars(at now: Date, in services: [ServiceID] = ServiceID.allCases) -> Double? {
+        let sums = services.flatMap { reading($0, at: now)?.balances ?? [] }.filter { $0.unit == .money("USD") }.map(\.amount)
         return sums.count > 1 ? sums.reduce(0, +) : nil
     }
 
@@ -63,7 +63,12 @@ public enum Storage {
 
     public static func load() -> Snapshot {
         guard let data = try? Data(contentsOf: file) else { return Snapshot() }
-        return (try? decoder.decode(Snapshot.self, from: data)) ?? Snapshot()
+        if let snapshot = try? decoder.decode(Snapshot.self, from: data) { return snapshot }
+        // The next save would write over it, and sums typed in by hand exist nowhere else.
+        let kept = folder.appending(path: "state-unread.json")
+        try? FileManager.default.removeItem(at: kept)
+        try? FileManager.default.moveItem(at: file, to: kept)
+        return Snapshot()
     }
 
     public static func save(_ snapshot: Snapshot) {

@@ -1,97 +1,137 @@
 import AppKit
 import ZapasCore
 
-/// The four numbers in the menu bar, drawn as one template picture: macOS colours it for a light or a dark bar.
+/// The numbers in the menu bar, drawn as one template picture: macOS colours it for a light or a dark bar.
 ///
-/// Colour cannot mark a low limit there, so a low one is a filled plate with the number cut out of it.
-/// A number that could not be updated is faded, and a missing one is a dash. There are no percent signs because
+/// Every service looks the same, however little it has left: the number says it, and the panel warns about it.
+/// Only a number that could not be updated is faded, and a missing one is a dash. There are no percent signs because
 /// width matters: macOS hides whatever does not fit in the bar. That is also why two rows of two are the usual look
 /// and one row, more than twice as wide, is for bars with room to spare.
 @MainActor
 enum StatusImage {
-    static let compactKey = "isCompact"
-
     struct Item: Equatable {
         var service: ServiceID
-        var remaining: Double?
+        var values: [BarValue]
         var isStale: Bool
+
+        var levels: [Double?] { values.compactMap { if case .limit(let remaining) = $0 { .some(remaining) } else { nil } } }
+        var strength: CGFloat { isStale || levels.allSatisfy { $0 == nil } ? 0.45 : 1 }
     }
 
     private struct Look {
-        var rows: Int, rowHeight: CGFloat, icon: CGFloat, gap: CGFloat, spacing: CGFloat
-        /// The filled one: room at the sides, distance from the edges of the row, corners.
-        var plate: CGFloat, inset: CGFloat, corner: CGFloat
-        var font: NSFont
+        var rows: Int, rowHeight: CGFloat, icon: CGFloat, gap: CGFloat, spacing: CGFloat, font: NSFont
 
-        @MainActor static let line = Look(rows: 1, rowHeight: 18, icon: 12.5, gap: 3, spacing: 7, plate: 3, inset: 1.5, corner: 4,
-                                          font: .monospacedDigitSystemFont(ofSize: 12.5, weight: .medium))
-        @MainActor static let compact = Look(rows: 2, rowHeight: 11, icon: 9, gap: 2, spacing: 5, plate: 2, inset: 0.5, corner: 2.5,
-                                             font: .monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold))
+        @MainActor static let line = Look(rows: 1, rowHeight: 18, icon: 12.5, gap: 3, spacing: 7, font: .monospacedDigitSystemFont(ofSize: 12.5, weight: .medium))
+        @MainActor static let compact = Look(rows: 2, rowHeight: 11, icon: 9, gap: 2, spacing: 5, font: .monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold))
     }
 
-    static func make(_ items: [Item], isCompact: Bool) -> NSImage {
-        let look = isCompact ? Look.compact : .line
-        let columns = (items.count + look.rows - 1) / look.rows
-        // Numbers of one column stand under each other.
-        let widths = (0..<columns).map { column in
-            stride(from: column, to: items.count, by: columns).map { width(items[$0], look) }.max() ?? 0
-        }
-        let size = NSSize(width: widths.reduce(0, +) + look.spacing * CGFloat(max(0, columns - 1)), height: look.rowHeight * CGFloat(look.rows))
-        let image = NSImage(size: size)
-        // Both densities are ready in advance: cutting a number out only works in a bitmap of its own.
-        for scale in [1, 2] as [CGFloat] {
-            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
-                                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
-            bitmap.size = size
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-            for (index, item) in items.enumerated() {
-                let column = index % columns, row = index / columns
-                let x = widths[..<column].reduce(0, +) + look.spacing * CGFloat(column)
-                draw(item, at: NSPoint(x: x, y: look.rowHeight * CGFloat(look.rows - 1 - row)), look)
+    /// Drawn again only when something in it has changed.
+    private static var ready: [BarStyle: (items: [Item], image: NSImage)] = [:]
+
+    static func items(_ store: Store) -> [Item] {
+        store.arrangement.inBar.map { Item(service: $0, values: store.barValues($0), isStale: store.isStale($0)) }
+    }
+
+    static func make(_ items: [Item], style: BarStyle) -> NSImage {
+        if let ready = ready[style], ready.items == items { return ready.image }
+        // With no service in the bar the app still has to be found there.
+        let image = if items.isEmpty { NSImage(systemSymbolName: "gauge.with.dots.needle.50percent", accessibilityDescription: nil) ?? NSImage() } else {
+            switch style {
+            case .twoRows: numbers(items, .compact)
+            case .oneRow: numbers(items, .line)
+            case .tightest: numbers([tightest(items)], .line)
+            case .levels: levels(items)
             }
-            NSGraphicsContext.restoreGraphicsState()
-            image.addRepresentation(bitmap)
         }
         image.isTemplate = true
-        image.accessibilityDescription = spoken(items)
+        image.accessibilityDescription = items.isEmpty ? "Запас" : spoken(style == .tightest ? [tightest(items)] : items)
+        ready[style] = (items, image)
         return image
     }
 
-    private static func isLow(_ item: Item) -> Bool { (item.remaining ?? 1) <= 0.15 }
-
-    private static func text(_ item: Item, _ look: Look) -> NSAttributedString {
-        NSAttributedString(string: item.remaining.map(Format.percentDigits) ?? "–", attributes: [.font: look.font, .foregroundColor: NSColor.black])
+    /// The smallest of all the limits in the bar, and only it.
+    private static func tightest(_ items: [Item]) -> Item {
+        let least = items.map { item in Item(service: item.service, values: [.limit(item.levels.compactMap { $0 }.min())], isStale: item.isStale) }
+        return least.min { $0.levels[0] ?? 2 < $1.levels[0] ?? 2 }!
     }
 
-    private static func width(_ item: Item, _ look: Look) -> CGFloat {
-        look.icon + look.gap + ceil(text(item, look).size().width) + (isLow(item) ? look.plate * 2 : 0)
-    }
-
-    private static func draw(_ item: Item, at origin: NSPoint, _ look: Look) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        context.saveGState()
-        context.translateBy(x: origin.x, y: origin.y)
-        context.setAlpha(item.isStale || item.remaining == nil ? 0.45 : 1)
-        context.beginTransparencyLayer(auxiliaryInfo: nil)
-        let glyph = item.service.icon
-        let ratio = min(look.icon / glyph.size.width, look.icon / glyph.size.height)
-        let drawn = NSSize(width: glyph.size.width * ratio, height: glyph.size.height * ratio)
-        glyph.draw(in: NSRect(x: (look.icon - drawn.width) / 2, y: (look.rowHeight - drawn.height) / 2, width: drawn.width, height: drawn.height))
-
-        let text = text(item, look), size = text.size(), left = look.icon + look.gap
-        if isLow(item) {
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: NSRect(x: left, y: look.inset, width: width(item, look) - left, height: look.rowHeight - look.inset * 2),
-                         xRadius: look.corner, yRadius: look.corner).fill()
-            context.setBlendMode(.destinationOut)
+    private static func numbers(_ items: [Item], _ look: Look) -> NSImage {
+        let columns = (items.count + look.rows - 1) / look.rows
+        // Three services leave the second row one short, and a single one has no second row at all.
+        let rows = (items.count + columns - 1) / columns
+        let texts = items.map { item in
+            item.values.map { value -> NSAttributedString in
+                // What is not a limit steps back a little, so that it is not taken for one.
+                let (text, strength): (String, CGFloat) = switch value {
+                case .limit(let remaining): (remaining.map(Format.percentDigits) ?? "–", item.isStale || remaining == nil ? 0.45 : 1)
+                case .text(let text): (text, item.isStale ? 0.45 : 0.75)
+                }
+                return NSAttributedString(string: text, attributes: [.font: look.font, .foregroundColor: NSColor.black.withAlphaComponent(strength)])
+            }
         }
-        text.draw(at: NSPoint(x: left + (isLow(item) ? look.plate : 0), y: ((look.rowHeight - size.height) / 2).rounded()))
-        context.endTransparencyLayer()
-        context.restoreGState()
+        func width(_ item: Int) -> CGFloat { texts[item].reduce(0) { $0 + ceil($1.size().width) } + look.spacing * 0.8 * CGFloat(texts[item].count - 1) }
+        // Numbers of one column stand under each other.
+        let widths = (0..<columns).map { column in look.icon + look.gap + (stride(from: column, to: items.count, by: columns).map(width).max() ?? 0) }
+        let size = NSSize(width: widths.reduce(0, +) + look.spacing * CGFloat(columns - 1), height: look.rowHeight * CGFloat(rows))
+        return NSImage(size: size, flipped: false) { _ in
+            for (index, item) in items.enumerated() {
+                let column = index % columns, row = index / columns, glyph = item.service.icon
+                var x = widths[..<column].reduce(0, +) + look.spacing * CGFloat(column)
+                let y = look.rowHeight * CGFloat(rows - 1 - row)
+                let ratio = min(look.icon / glyph.size.width, look.icon / glyph.size.height)
+                let drawn = NSSize(width: glyph.size.width * ratio, height: glyph.size.height * ratio)
+                glyph.draw(in: NSRect(x: x + (look.icon - drawn.width) / 2, y: y + (look.rowHeight - drawn.height) / 2, width: drawn.width, height: drawn.height),
+                           from: .zero, operation: .sourceOver, fraction: item.strength)
+                x += look.icon + look.gap
+                for text in texts[index] {
+                    text.draw(at: NSPoint(x: x, y: y + ((look.rowHeight - text.size().height) / 2).rounded()))
+                    x += ceil(text.size().width) + look.spacing * 0.8
+                }
+            }
+            return true
+        }
+    }
+
+    /// A column for each limit, in the order of the services: nothing to read, only to notice.
+    private static func levels(_ items: [Item]) -> NSImage {
+        let bar = NSSize(width: 4, height: 16), inside: CGFloat = 1
+        // Two limits of one service stand closer than two services.
+        let between: CGFloat = items.contains { $0.levels.count > 1 } ? 3.5 : 2
+        var places: [(x: CGFloat, level: Double?, strength: CGFloat)] = [], x: CGFloat = 0
+        for item in items {
+            for level in item.levels {
+                places.append((x, level, item.isStale || level == nil ? 0.45 : 1))
+                x += bar.width + inside
+            }
+            x += between - inside
+        }
+        return NSImage(size: NSSize(width: x - between, height: bar.height), flipped: false) { _ in
+            for place in places {
+                let track = NSRect(x: place.x, y: 0, width: bar.width, height: bar.height)
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).addClip()
+                NSColor.black.withAlphaComponent(0.3 * place.strength).setFill()
+                track.fill()
+                if let level = place.level, level > 0 {
+                    NSColor.black.withAlphaComponent(place.strength).setFill()
+                    NSRect(x: track.minX, y: 0, width: bar.width, height: max(2, bar.height * level)).fill()
+                }
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            return true
+        }
     }
 
     private static func spoken(_ items: [Item]) -> String {
-        "Запас: " + items.map { "\($0.service.name) \($0.remaining.map(Format.percent) ?? "невідомо")" }.joined(separator: ", ")
+        "Запас: " + items.map { item in
+            "\(item.service.name) " + item.values.map { value in
+                switch value {
+                case .limit(let remaining): remaining.map(Format.percent) ?? "невідомо"
+                case .text(let text): text
+                }
+            }
+            .joined(separator: ", ")
+        }
+        .joined(separator: "; ")
     }
 }

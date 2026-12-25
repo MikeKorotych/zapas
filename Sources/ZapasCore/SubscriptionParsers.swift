@@ -81,10 +81,11 @@ public enum CodexParser {
         guard !meters.isEmpty || !balances.isEmpty else { throw SourceError.unreadable("Codex не назвав жодного ліміту") }
 
         var notes: [String] = []
-        if let resets = result["rateLimitResetCredits"]["availableCount"].number, resets > 0 {
-            notes.append("Скидань ліміту в запасі: \(Int(resets))")
-        }
-        return Reading(takenAt: now, plan: limits["planType"].string.map(planName), meters: meters, balances: balances, notes: notes)
+        let saved = result["rateLimitResetCredits"]
+        if let resets = saved["availableCount"].number, resets > 0 { notes.append("Скидань ліміту в запасі: \(Int(resets))") }
+        let burnAt = saved["credits"].array.filter { $0["status"].string == "available" }.compactMap { $0["expiresAt"].unixDate }
+        return Reading(takenAt: now, plan: limits["planType"].string.map(planName), meters: meters, balances: balances, notes: notes,
+                       resetsBurnAt: burnAt.isEmpty ? nil : burnAt)
     }
 
     static func planName(_ type: String) -> String {

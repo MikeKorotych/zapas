@@ -4,11 +4,11 @@
 
 A macOS menu bar app that shows what is left of your AI subscriptions and API credits. The interface is in Ukrainian.
 
-The menu bar holds four numbers: the percentage left in Claude, Codex, Antigravity and Grok. A filled plate means 15 % or less, a faded number is out of date, a dash means there is no data. A click opens every limit window with its reset time, API balances, and the dates on which credits expire.
+By default the menu bar shows the percentage left in Claude, Codex, Antigravity and Grok, though you can choose which services, limits, and look stand there. A dim number has not been updated for long, and a dash means there is no data. A click opens every limit window with its reset time, API balances, and the dates on which credits expire.
 
 <img src="docs/panel.png" width="440" alt="The panel with made-up data">
 
-All numbers in the picture are made up.
+All numbers in the pictures are made up.
 
 ## Install
 
@@ -20,7 +20,17 @@ cd zapas
 ./build-app.sh --open
 ```
 
-The script signs the app with the first certificate it finds (Developer ID, then Apple Development, otherwise ad hoc) and puts it into `~/Applications`. On its first launch the app adds itself to the login items; the «…» menu turns that off.
+The script signs the app with the first certificate it finds (Developer ID, then Apple Development, otherwise ad hoc) and puts it into `~/Applications`. On its first launch the app adds itself to the login items; the «Загальні» (General) tab in settings turns that off.
+
+## Settings
+
+The gear button on the panel opens «Налаштування…» and «Вийти». Settings have four tabs: «Панель» (Panel), «Рядок меню» (Menu bar), «Сервіси» (Services) and «Загальні» (General). On the Panel tab you can hide, reorder and switch the look of the four blocks, or right-click a block on the panel itself. Hiding a block only stops drawing it, so its services still update, warn and stay in the menu bar; switching a service off on the Services tab removes it everywhere while keeping its key or sign-in.
+
+<img src="docs/settings.png" width="700" alt="The settings window with made-up data">
+
+The menu bar icon comes in four looks: two rows (the default, since macOS hides wide icons when space runs out; ⌘-drag moves it closer to the clock), one row, only the tightest number, or level bars without numbers. You choose which subscriptions stand there and in what order, and for each one whether to show the tightest limit or specific windows, plus time until reset and credits.
+
+The General tab controls launching at login, the background refresh rate (usual, 3× slower, or only when the panel is open, since each check runs the CLI tools), and macOS notifications. Notifications are off at first and ask for permission when you turn the first one on: expiring money, credits or saved up limit resets (1, 2, 3 or 7 days ahead), a limit almost used up (5, 10, 15 or 25 %), a weekly or monthly limit full again, or a five-hour limit full again when 15 % or less had been left. Each event is reported once, and a click on the notification opens the panel in a window.
 
 ## Where the numbers come from
 
