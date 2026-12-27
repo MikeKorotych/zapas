@@ -252,10 +252,13 @@ final class Store: ObservableObject {
         refresh(.byHand)
     }
 
-    /// Forgets the key or the website's cookies together with the numbers.
+    /// Forgets the key or the website's sign-in together with the numbers.
     func disconnect(_ service: ServiceID) {
         if !isDemo, service.connection == .key { Keychain.delete(service.rawValue) }
-        if !isDemo, service.connection == .web { WebReader.shared.forget(WebSite.of(service)) }
+        if !isDemo, service.connection == .web {
+            let others = ServiceID.allCases.filter { $0 != service && $0.connection == .web && isConnected($0) }
+            WebSessions.forget(WebSite.of(service), keeping: others.map(WebSite.of))
+        }
         snapshot[service] = ServiceRecord()
         save()
     }

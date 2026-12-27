@@ -17,7 +17,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
     let page: SitePage
     private let store: Store
     private var window: NSWindow!
-    private var popups: [NSWindow] = []
+    private var popups: [(page: WKWebView, window: NSWindow)] = []
     private var watching: Task<Void, Never>?
     private var hosts: [NSKeyValueObservation] = []
 
@@ -33,7 +33,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
     }
 
     private init(_ site: WebSite, store: Store) {
-        page = SitePage(site)
+        page = SitePage(site, in: WebSessions.shared)
         self.store = store
         super.init()
         page.webView.uiDelegate = self
@@ -72,6 +72,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
                     problem = (error as? SourceError)?.message
                     continue
                 }
+                WebSessions.signedIn(to: page.site)
                 store.accept(reading, from: page.site.service)
                 stage = .done
                 try? await Task.sleep(for: .seconds(1.6))
@@ -84,8 +85,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
     /// Mail opens a sign-in link in the default browser, where it signs in the wrong place. Copied, it works here.
     func pasteLink() {
         let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let url = URL(string: text), url.scheme == "https", let host = url.host(),
-              page.site.domains.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) else {
+        guard let url = URL(string: text), url.scheme == "https", let host = url.host(), page.site.owns(host) else {
             isWrongLink = true
             return
         }
@@ -99,7 +99,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSWindow === window else { return }
         watching?.cancel()
-        popups.forEach { $0.close() }
+        popups.forEach { $0.window.close() }
         page.close()
         Self.open[page.site.service] = nil
         Dock.leave()
@@ -107,13 +107,20 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
 
     /// «Continue with Google» and the like open a window of their own.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        let size = NSSize(width: max(520, windowFeatures.width?.doubleValue ?? 0), height: max(640, windowFeatures.height?.doubleValue ?? 0))
+        let size = NSSize(width: min(max(520, windowFeatures.width?.doubleValue ?? 0), 900),
+                          height: min(max(640, windowFeatures.height?.doubleValue ?? 0), 760))
         let child = WKWebView(frame: NSRect(origin: .zero, size: size), configuration: configuration)
         child.uiDelegate = self
         let popup = NSWindow(contentRect: child.frame, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         popup.title = action.request.url?.host() ?? page.site.service.name
         popup.isReleasedWhenClosed = false
-        popup.contentView = child
+        popup.contentView = NSHostingView(rootView: VStack(spacing: 0) {
+            WhyAgain().padding(.vertical, 9)
+            Divider()
+            WebViewHost(webView: child)
+        }.frame(minWidth: 420, minHeight: 480))
+        // The hosting view stretches the window to twice the height that the page asked for.
+        popup.setContentSize(size)
         // A password is typed here, so the title always says whose page it is.
         hosts.append(child.observe(\.url, options: [.new]) { [weak popup] view, _ in
             Task { @MainActor in if let host = view.url?.host() { popup?.title = host } }
@@ -121,13 +128,13 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
         popup.initialFirstResponder = child
         popup.center()
         popup.makeKeyAndOrderFront(nil)
-        popups.append(popup)
+        popups.append((child, popup))
         return child
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        popups.first { $0.contentView === webView }?.close()
-        popups.removeAll { $0.contentView === webView }
+        popups.first { $0.page === webView }?.window.close()
+        popups.removeAll { $0.page === webView }
     }
 }
 
@@ -147,7 +154,8 @@ private struct SignInView: View {
                     .help(t("Скопіюйте в листі посилання для входу й натисніть: воно відкриється тут, а не в браузері", "Copy the sign-in link from the email and click: it opens here and not in the browser"))
                 Button(t("Спочатку", "Start over")) { model.startOver() }
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .padding(.horizontal, 14).padding(.top, 8)
+            WhyAgain().padding(.top, 6).padding(.bottom, 9)
             Divider()
             ZStack {
                 WebViewHost(webView: model.page.webView)
@@ -162,6 +170,16 @@ private struct SignInView: View {
             .animation(.snappy, value: model.stage)
         }
         .frame(minWidth: 640, minHeight: 520)
+    }
+}
+
+/// Without it a page that asks for a password the browser has known for years looks like a mistake.
+private struct WhyAgain: View {
+    var body: some View {
+        Text(t("Це вікно «Запасу», тому входів із вашого браузера воно не бачить. Увійдіть один раз: вхід через Google підійде й для решти сервісів.",
+               "This window belongs to Zapas, so it cannot see the sign-ins of your browser. Sign in once: a Google sign-in works for the other services too."))
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14)
     }
 }
 

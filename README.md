@@ -60,7 +60,7 @@ Asking for limits sends no prompt, so it spends nothing.
 
 ## Privacy
 
-There is no server: requests go only to the services themselves. The app never sees subscription tokens. API keys stay in the Keychain. Website sessions are kept by WebKit, separately for each site and apart from Safari. The last numbers are in `~/Library/Application Support/Zapas/state.json`, readable only by you.
+There is no server: requests go only to the services themselves. The app never sees subscription tokens. API keys stay in the Keychain. Website sign-ins are kept by WebKit in the app's own place, apart from Safari and other browsers. That is why you sign in once more there; a Google account used for one service then works for the others. Disconnect erases the sign-in. The last numbers are in `~/Library/Application Support/Zapas/state.json`, readable only by you.
 
 ## Limits of the approach
 

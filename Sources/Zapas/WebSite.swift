@@ -8,8 +8,8 @@ import ZapasCore
 /// session keys stay between the page and the site: only the balance is handed over.
 struct WebSite: Sendable {
     let service: ServiceID
-    /// Cookies of each site are kept apart from the others and from Safari.
-    let cookies: UUID
+    /// Where version 1.3 and older kept the sign-in of this site. See `WebSessions`.
+    let ownPlace: UUID
     let page: URL
     /// Where a sign-in link from an email may lead.
     let domains: [String]
@@ -18,6 +18,8 @@ struct WebSite: Sendable {
     /// The body of an async function: JSON with the balance, `{"signedOut": true}`, or null while there is nothing yet.
     let collect: String
     let parse: @Sendable (Data, Date) throws -> Reading
+
+    func owns(_ host: String) -> Bool { domains.contains { host == $0 || host.hasSuffix(".\($0)") } }
 
     static func of(_ service: ServiceID) -> WebSite {
         switch service {
@@ -31,7 +33,7 @@ struct WebSite: Sendable {
     // MARK: Claude Platform
 
     private static let claude = WebSite(
-        service: .claudeAPI, cookies: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A01")!,
+        service: .claudeAPI, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A01")!,
         page: URL(string: "https://platform.claude.com/settings/billing")!, domains: ["claude.com", "claude.ai", "anthropic.com"],
         collect: """
         if (location.origin !== 'https://platform.claude.com') return null;
@@ -58,7 +60,7 @@ struct WebSite: Sendable {
     /// The page keeps its session key in memory, so the script waits for the page's own request and repeats it for
     /// every organization of the account. The key never leaves the page.
     private static let openAI = WebSite(
-        service: .openAI, cookies: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A02")!,
+        service: .openAI, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A02")!,
         page: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!, domains: ["openai.com"],
         hook: """
         (() => {
@@ -97,7 +99,7 @@ struct WebSite: Sendable {
     // MARK: Google
 
     private static let google = WebSite(
-        service: .googleCloud, cookies: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A03")!,
+        service: .googleCloud, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A03")!,
         page: URL(string: "https://me.developers.google.com/benefits")!, domains: ["google.com"],
         collect: """
         if (location.hostname !== 'me.developers.google.com') return JSON.stringify({signedOut: true});
@@ -118,7 +120,7 @@ struct WebSite: Sendable {
     /// The session is in a cookie, and the site's own page repeats it in two headers. With `login_attempt_id`, as the
     /// MiniMax app opens it, the page starts signing in at once: while the account is remembered, that needs nobody.
     private static let miniMax = WebSite(
-        service: .miniMax, cookies: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A04")!,
+        service: .miniMax, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A04")!,
         page: URL(string: "https://design.minimax.io/login?login_attempt_id=\(UUID().uuidString.lowercased())")!, domains: ["minimax.io"],
         collect: """
         if (location.hostname !== 'design.minimax.io') return JSON.stringify({signedOut: true});

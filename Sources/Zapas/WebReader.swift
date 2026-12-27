@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 import ZapasCore
 
-/// One page of a site with its own cookies.
+/// One page of a site.
 @MainActor
 final class SitePage {
     enum Answer {
@@ -14,10 +14,11 @@ final class SitePage {
     let site: WebSite
     let webView: WKWebView
 
-    init(_ site: WebSite, frame: NSRect = NSRect(x: 0, y: 0, width: 1100, height: 800)) {
+    /// `place` is where the cookies are: a new sign-in goes to the shared place, a balance is read where the service was signed in.
+    init(_ site: WebSite, in place: UUID) {
         self.site = site
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: site.cookies)
+        configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: place)
         // This is Safari's engine; without the name some sites send a page for unknown browsers.
         configuration.applicationNameForUserAgent = "Version/\(Self.safariVersion) Safari/605.1.15"
         configuration.mediaTypesRequiringUserActionForPlayback = .all
@@ -26,7 +27,7 @@ final class SitePage {
         if let hook = site.hook {
             configuration.userContentController.addUserScript(WKUserScript(source: hook, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         }
-        webView = WKWebView(frame: frame, configuration: configuration)
+        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: configuration)
         webView.allowsBackForwardNavigationGestures = true
     }
 
@@ -66,7 +67,7 @@ final class WebReader {
     }
 
     private func load(_ site: WebSite) async throws -> Reading {
-        let page = SitePage(site)
+        let page = SitePage(site, in: WebSessions.place(of: site))
         defer { page.close() }
         page.load()
         let deadline = Date().addingTimeInterval(60)
@@ -88,11 +89,6 @@ final class WebReader {
             if signedOut >= 6 { throw SourceError.signedOut(t("Потрібно увійти знову", "Sign in again")) }
         }
         throw SourceError.failed(t("Сторінка не показала балансу", "The page showed no balance"))
-    }
-
-    /// Signs out of the site as far as this app is concerned.
-    func forget(_ site: WebSite) {
-        WKWebsiteDataStore(forIdentifier: site.cookies).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
     }
 }
 
