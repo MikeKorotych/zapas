@@ -17,6 +17,8 @@ enum Theme {
     static let warning = adaptive(rgb(0.60, 0.35, 0.02), rgb(0.96, 0.73, 0.32))
     /// Small text next to the numbers. The system's secondary colour has a contrast of only 3:1 on glass.
     static let quiet = adaptive(NSColor(white: 0, alpha: 0.70), NSColor(white: 1, alpha: 0.68))
+    /// The plate under the warnings: plain grey. Glass there took on the colours of the desktop.
+    static let plate = adaptive(NSColor(white: 0, alpha: 0.06), NSColor(white: 1, alpha: 0.09))
 
     static func level(_ remaining: Double) -> Color {
         remaining <= 0.15 ? little : (remaining <= 0.4 ? some : plenty)

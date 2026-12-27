@@ -26,7 +26,7 @@ struct AttentionBlock: View {
         .font(.callout)
         .padding(.vertical, isShort ? 7 : 10).padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(Theme.some.opacity(0.16)), in: .rect(cornerRadius: 14))
+        .background(Theme.plate, in: .rect(cornerRadius: 14))
         .padding(.horizontal, -4)
     }
 }
