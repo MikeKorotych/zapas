@@ -64,7 +64,7 @@ public enum BlockStyle: String, Codable, Sendable, Identifiable {
 
 /// How the numbers stand in the menu bar.
 public enum BarStyle: String, Codable, CaseIterable, Sendable, Identifiable {
-    case twoRows, oneRow, tightest, levels
+    case oneRow, twoRows, tightest, levels
 
     public var id: String { rawValue }
 
@@ -80,15 +80,18 @@ public enum BarStyle: String, Codable, CaseIterable, Sendable, Identifiable {
 
 /// What stands next to the icon of a service in the menu bar.
 public struct BarChoice: Codable, Equatable, Sendable {
-    /// Ids of limit windows. None means the tightest of those that can stop the whole service, whichever it is now.
+    /// Ids of limit windows. None means the weekly one: the limit of a few hours comes back by itself the same day.
     public var limits: Set<String> = []
+    /// The tightest of those that can stop the whole service, whichever it is now, instead of `limits`.
+    public var lowest = false
     /// How long until the shown limit starts over.
     public var reset = false
     /// The wallet of the subscription itself.
     public var credits = false
 
-    public init(limits: Set<String> = [], reset: Bool = false, credits: Bool = false) {
+    public init(limits: Set<String> = [], lowest: Bool = false, reset: Bool = false, credits: Bool = false) {
         self.limits = limits
+        self.lowest = lowest
         self.reset = reset
         self.credits = credits
     }
@@ -126,7 +129,7 @@ public struct Arrangement: Equatable, Sendable {
     /// Services that show something else than the usual in the menu bar.
     public private(set) var barChoices: [ServiceID: BarChoice]
 
-    public init(items: [Item] = [], barStyle: BarStyle = .twoRows, off: Set<ServiceID> = [], offInBar: Set<ServiceID> = [],
+    public init(items: [Item] = [], barStyle: BarStyle = .oneRow, off: Set<ServiceID> = [], offInBar: Set<ServiceID> = [],
                 order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:]) {
         var known: [Item] = []
         for item in items where !known.contains(where: { $0.block == item.block }) { known.append(item) }
@@ -211,7 +214,7 @@ extension Arrangement: Codable {
     private enum Key: String, CodingKey { case items, barStyle, off, offInBar, order, barChoices }
 
     private struct Loose: Decodable { var block: String?, isShown: Bool?, style: String? }
-    private struct LooseChoice: Decodable { var limits: Set<String>?, reset: Bool?, credits: Bool? }
+    private struct LooseChoice: Decodable { var limits: Set<String>?, lowest: Bool?, reset: Bool?, credits: Bool? }
 
     public init(from decoder: Decoder) throws {
         let saved = try decoder.container(keyedBy: Key.self)
@@ -222,11 +225,11 @@ extension Arrangement: Codable {
             items: loose.compactMap { item in
                 item.block.flatMap(Block.init).map { Item($0, isShown: item.isShown ?? true, style: item.style.flatMap(BlockStyle.init)) }
             },
-            barStyle: (try? saved.decode(String.self, forKey: .barStyle)).flatMap(BarStyle.init) ?? .twoRows,
+            barStyle: (try? saved.decode(String.self, forKey: .barStyle)).flatMap(BarStyle.init) ?? .oneRow,
             off: Set(services(.off)), offInBar: Set(services(.offInBar)), order: services(.order),
             barChoices: choices.reduce(into: [:]) { known, saved in
                 guard let service = ServiceID(rawValue: saved.key) else { return }
-                known[service] = BarChoice(limits: saved.value.limits ?? [], reset: saved.value.reset ?? false, credits: saved.value.credits ?? false)
+                known[service] = BarChoice(limits: saved.value.limits ?? [], lowest: saved.value.lowest ?? false, reset: saved.value.reset ?? false, credits: saved.value.credits ?? false)
             })
     }
 
@@ -264,10 +267,11 @@ extension Snapshot {
 
     /// The limits whose numbers stand in the menu bar.
     public func barLimits(_ service: ServiceID, of arrangement: Arrangement, at now: Date) -> [Meter] {
-        let reading = reading(service, at: now), wanted = arrangement.barChoice(service).limits
-        let chosen = reading?.meters.filter { wanted.contains($0.id) } ?? []
-        // A plan can lose a window. Then the tightest of the others says more than nothing.
-        return chosen.isEmpty ? [reading?.headline(at: now)].compactMap { $0 } : chosen
+        guard let reading = reading(service, at: now) else { return [] }
+        let choice = arrangement.barChoice(service), chosen = reading.meters.filter { choice.limits.contains($0.id) }
+        // A plan can lose a chosen window. Then the usual one says more than nothing.
+        if !choice.lowest, !chosen.isEmpty { return chosen }
+        return [choice.lowest ? reading.headline(at: now) : reading.longHeadline(at: now)].compactMap { $0 }
     }
 
     /// What stands next to the icon of a service in the menu bar. Never empty: without an answer there is a dash.

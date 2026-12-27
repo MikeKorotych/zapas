@@ -8,7 +8,7 @@
 
 A macOS menu bar app that shows what is left of your AI subscriptions and API credits. The interface is in English and Ukrainian: it follows the language of the Mac, and the settings can change it.
 
-By default the menu bar shows the percentage left in Claude, Codex, Antigravity and Grok, though you can choose which services, limits, and look stand there. A dim number has not been updated for long, and a dash means there is no data. A click opens every limit window with its reset time, API balances, and the dates on which credits expire.
+By default the menu bar shows the percentage left of the weekly limits of Claude, Codex, Antigravity and Grok, though you can choose which services, limits, and look stand there. A dim number has not been updated for long, and a dash means there is no data. A click opens every limit window with its reset time, API balances, and the dates on which credits expire.
 
 <img src="docs/en/panel.png" width="440" alt="The panel with made-up data">
 
@@ -42,7 +42,7 @@ The GitHub button on the panel leads here, to the repository. The gear button op
 
 <img src="docs/en/settings.png" width="700" alt="The settings window with made-up data">
 
-The menu bar icon comes in four looks: two rows (the default, since macOS hides wide icons when space runs out; ⌘-drag moves it closer to the clock), one row, only the tightest number, or level bars without numbers. You choose which subscriptions stand there and in what order, and for each one whether to show the tightest limit or specific windows, plus time until reset and credits.
+The menu bar icon comes in four looks: one row (the default), two rows for a bar that is short of space (macOS hides wide icons; ⌘-drag moves one closer to the clock), only the tightest number, or level bars without numbers. You choose which subscriptions stand there and in what order, and for each one whether to show the weekly limit (the default), the tightest one or specific windows, plus time until reset and credits.
 
 The General tab controls the language, launching at login, the background refresh rate (usual, 3× slower, or only when the panel is open, since each check runs the CLI tools), and macOS notifications. Notifications are off at first and ask for permission when you turn the first one on: expiring money, credits or saved up limit resets (1, 2, 3 or 7 days ahead), a limit almost used up (5, 10, 15 or 25 %), a weekly or monthly limit full again, or a five-hour limit full again when 15 % or less had been left. Each event is reported once, and a click on the notification opens the panel in a window.
 

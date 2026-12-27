@@ -122,7 +122,7 @@ struct ArrangementTests {
         return snapshot
     }
 
-    @Test("The menu bar shows the tightest limit until the user picks others")
+    @Test("The menu bar shows the weekly limit until the user picks others")
     func barChoices() {
         var arrangement = Arrangement()
         func values(at time: Date = Self.now) -> [BarValue] { Self.limits.barValues(.codex, of: arrangement, at: time) }
@@ -138,6 +138,26 @@ struct ArrangementTests {
         #expect(Self.limits.barValues(.grok, of: arrangement, at: Self.now) == [.limit(nil)])
         arrangement.setBarChoice(.codex, BarChoice())
         #expect(arrangement == Arrangement())
+    }
+
+    @Test("A limit of a few hours stands in the menu bar only when it is asked for or there is no other")
+    func weeklyInBar() {
+        func snapshot(_ meters: Meter...) -> Snapshot {
+            var snapshot = Snapshot()
+            snapshot[.claude].reading = Reading(takenAt: Self.now, meters: meters)
+            return snapshot
+        }
+        func meter(_ id: String, _ title: String, _ left: Double, _ hours: Double) -> Meter {
+            Meter(id: id, title: title, remaining: left, resetsAt: Self.now.addingTimeInterval(hours * 3600), isHeadline: true)
+        }
+        let short = meter("5h", "5 год", 0.1, 3), both = snapshot(short, meter("7d", "Тиждень", 0.7, 90))
+        var arrangement = Arrangement()
+        #expect(both.barValues(.claude, of: arrangement, at: Self.now) == [.limit(0.7)])
+        #expect(snapshot(short).barValues(.claude, of: arrangement, at: Self.now) == [.limit(0.1)])
+        // The week has started over and nobody has asked since: a dash, not the number of the short one.
+        #expect(snapshot(short, meter("7d", "Тиждень", 0.7, 1)).barValues(.claude, of: arrangement, at: Self.now.addingTimeInterval(2 * 3600)) == [.limit(nil)])
+        arrangement.setBarChoice(.claude, BarChoice(lowest: true))
+        #expect(both.barValues(.claude, of: arrangement, at: Self.now) == [.limit(0.1)])
     }
 
     @Test("A style of another block is refused")
@@ -157,6 +177,7 @@ struct ArrangementTests {
         arrangement.move(.credits, to: .subscriptions)
         arrangement.move(.grok, to: .codex)
         arrangement.setBarChoice(.claude, BarChoice(limits: ["7d", "5h"], reset: true))
+        arrangement.setBarChoice(.antigravity, BarChoice(lowest: true))
         arrangement.setOn(.miniMax, false)
         arrangement.setInBar(.grok, false)
         arrangement.barStyle = .levels
@@ -172,7 +193,7 @@ struct ArrangementTests {
         """)
         #expect(newer.items.map(\.block).sorted { $0.rawValue < $1.rawValue } == [.attention, .credits, .studios, .subscriptions])
         #expect(!newer[.credits].isShown && newer[.credits].style == .list)
-        #expect(newer.barStyle == .twoRows && newer.off == [.grok] && newer.offInBar.isEmpty)
+        #expect(newer.barStyle == .oneRow && newer.off == [.grok] && newer.offInBar.isEmpty)
         let odd = try read(#"{"order":["miniMax","someoneNew","grok"],"barChoices":{"claude":{"limits":["7d"],"colour":"red"},"someoneNew":{},"codex":{"reset":true}}}"#)
         #expect(odd.barChoice(.claude) == BarChoice(limits: ["7d"]) && odd.barChoice(.codex) == BarChoice(reset: true) && odd.barChoices.count == 2)
         #expect(odd.order.count == ServiceID.allCases.count)

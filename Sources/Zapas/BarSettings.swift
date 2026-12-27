@@ -82,15 +82,19 @@ private struct BarRow: View {
 
     private func choices(_ reading: Reading) -> some View {
         let ids = Set(reading.meters.map(\.id)), choice = store.arrangement.barChoice(service)
-        // A limit that the plan no longer has cannot be unticked, so it does not count.
-        let chosen = choice.limits.intersection(ids)
+        // What stands there now, chosen or not. A limit that the plan no longer has cannot be unticked, so it does not count.
+        let shown = choice.lowest ? [] : Set(store.snapshot.barLimits(service, of: store.arrangement, at: store.now).map(\.id)).intersection(ids)
         let hasText = store.arrangement.barStyle == .twoRows || store.arrangement.barStyle == .oneRow
         return Flow {
             if reading.meters.count > 1 {
-                check(t("Найменший ліміт", "The lowest limit"), chosen.isEmpty) { _ in change { $0.limits = [] } }.allowsHitTesting(!chosen.isEmpty)
+                check(t("Найменший ліміт", "The lowest limit"), choice.lowest) { isOn in change { $0.lowest = isOn; $0.limits = [] } }
                     .help(t("Той, що закінчиться першим. Сам міняється, коли інший стає меншим.", "The one that runs out first. It changes by itself when another gets lower."))
                 ForEach(reading.meters) { meter in
-                    check(meter.title, chosen.contains(meter.id)) { isOn in change { $0.limits = isOn ? chosen.union([meter.id]) : chosen.subtracting([meter.id]) } }
+                    check(meter.title, shown.contains(meter.id)) { isOn in
+                        change { $0.lowest = false; $0.limits = isOn ? shown.union([meter.id]) : shown.subtracting([meter.id]) }
+                    }
+                    // Without any limit the usual one would come back at once.
+                    .allowsHitTesting(shown != [meter.id])
                 }
             }
             Group {

@@ -5,8 +5,8 @@ import ZapasCore
 ///
 /// Every service looks the same, however little it has left: the number says it, and the panel warns about it.
 /// Only a number that could not be updated is faded, and a missing one is a dash. There are no percent signs because
-/// width matters: macOS hides whatever does not fit in the bar. That is also why two rows of two are the usual look
-/// and one row, more than twice as wide, is for bars with room to spare.
+/// width matters: macOS hides whatever does not fit in the bar. One row reads best and is the usual look; two rows of
+/// two are half as wide, for bars without room to spare.
 @MainActor
 enum StatusImage {
     struct Item: Equatable {

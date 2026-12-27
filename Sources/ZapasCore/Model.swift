@@ -178,6 +178,13 @@ public struct Reading: Codable, Equatable, Sendable {
     public func headline(at now: Date) -> Meter? {
         meters.filter { $0.isHeadline && !$0.isOver(at: now) }.min { $0.remaining < $1.remaining }
     }
+
+    /// The same without the windows of a few hours, unless the service has no others. One that has started over is still
+    /// the answer: a number of another window in its place would be taken for the weekly one.
+    public func longHeadline(at now: Date) -> Meter? {
+        let long = meters.filter { $0.isHeadline && !$0.isShort }
+        return long.filter { !$0.isOver(at: now) }.min { $0.remaining < $1.remaining } ?? long.first ?? headline(at: now)
+    }
 }
 
 /// A balance typed in by hand: the fallback for accounts the app cannot read itself.
