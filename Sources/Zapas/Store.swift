@@ -191,6 +191,7 @@ final class Store: ObservableObject {
     func refresh(_ trigger: Trigger) {
         now = Date()
         tell()
+        refreshSpending(trigger)
         guard !isDemo, isOnline, trigger != .background || refreshRate != .onlyOpened else { return }
         for service in arrangement.watched where !refreshing.contains(service) && isWorthAsking(service, trigger) {
             let record = snapshot[service]
@@ -201,8 +202,14 @@ final class Store: ObservableObject {
             Task { await ask(service) }
         }
         refreshClaudeResets(trigger)
-        // A hidden block needs no numbers. By the clock once an hour is enough: the tools keep their logs for weeks.
-        if arrangement[.spending].isShown { ledger.update(arrangement.counted, atMostEvery: trigger == .background ? 3600 : 60) }
+    }
+
+    /// The logs are on this Mac, so it works without a network too. A hidden block needs no numbers. By the clock once an
+    /// hour is enough: the tools keep their logs for weeks.
+    private func refreshSpending(_ trigger: Trigger) {
+        let isByClock = trigger == .background && !ledger.isWindowOpen
+        guard ledger.isWindowOpen || arrangement[.spending].isShown, !isByClock || refreshRate != .onlyOpened else { return }
+        ledger.update(arrangement.counted, atMostEvery: isByClock ? 3600 : 60)
     }
 
     /// Switched on by itself only if it has something to say: many have the tool of GitHub and no Copilot.
@@ -446,6 +453,8 @@ final class Store: ObservableObject {
     }
 
     func setManual(_ balances: [ManualBalance]) {
+        // A sum of a service that is switched off would be typed in and seen nowhere.
+        for item in balances where !snapshot.manual.contains(where: { $0.id == item.id && $0.service == item.service }) { arrangement.setOn(item.service, true) }
         snapshot.manual = balances
         save()
     }

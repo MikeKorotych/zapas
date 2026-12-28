@@ -269,6 +269,26 @@ private let kyiv: Calendar = {
         }
     }
 
+    @Test func aToolThatKeepsComplainingDoesNotHoldTheOthersUp() async throws {
+        let start = Date()
+        let output = try await ChildProcess.run(URL(filePath: "/bin/sh"), ["-c", "echo done; exec 1>&-; while true; do echo noise >&2; sleep 0.1; done"], timeout: 1, on: DispatchQueue(label: "noise")) { try $0.wholeOutput() }
+        #expect(String(decoding: output, as: UTF8.self) == "done\n")
+        #expect(Date().timeIntervalSince(start) < 8)
+    }
+
+    @Test func aToolFindsTheProgramsNextToIt() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, text) in [("tool", "#!/usr/bin/env neighbour-of-tool\n"), ("neighbour-of-tool", "#!/bin/sh\necho found\n")] {
+            let file = folder.appending(path: name)
+            try Data(text.utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        let output = try await ChildProcess.run(folder.appending(path: "tool"), [], timeout: 5) { try $0.wholeOutput() }
+        #expect(String(decoding: output, as: UTF8.self) == "found\n")
+    }
+
     @Test func inheritsNothing() async throws {
         let output = try await ChildProcess.run(URL(filePath: "/usr/bin/env"), [], timeout: 5) { try $0.wholeOutput() }
         let names = Set(String(decoding: output, as: UTF8.self).split(separator: "\n").compactMap { $0.split(separator: "=").first.map(String.init) })

@@ -263,6 +263,22 @@ private func moment(_ text: String) -> Date { ISO8601DateFormatter().date(from: 
 }
 
 struct ModelNameTests {
-    @Test(arguments: [("claude-opus-5-5-high", "claude-opus-5-5"), ("gemini-4-hydrogen-tiered-high", "gemini-4-hydrogen"), ("gpt-5.6-max", "gpt-5.6-max"), ("claude-sonnet-5-6", "claude-sonnet-5-6")])
+    @Test(arguments: [("claude-opus-5-5-high", "claude-opus-5-5"), ("gemini-4-hydrogen-tiered-high", "gemini-4-hydrogen"), ("gpt-5.6-max", "gpt-5.6-max"), ("claude-sonnet-5-6", "claude-sonnet-5-6"), ("gpt-4.1-2025-04-14", "gpt-4.1")])
     func depthOfThinkingIsNotAnotherModel(name: String, family: String) { #expect(Prices.family(name) == family) }
+}
+
+struct PackedLogTests {
+    /// The room for unpacking is a mebibyte: a log of exactly that size ends together with it.
+    @Test(arguments: [1 << 20, 2 << 20, (1 << 20) + 1]) func aLogOfAnySizeIsReadWhole(size: Int) throws {
+        let line = Data(#"{"word":1}"#.utf8) + Data([10])
+        let text = line + Data(repeating: 32, count: size - 2 * line.count - 1) + Data([10]) + line
+        var packed = Data(count: ZSTD_compressBound(text.count))
+        let length = packed.withUnsafeMutableBytes { room in text.withUnsafeBytes { ZSTD_compress(room.baseAddress, room.count, $0.baseAddress, $0.count, 3) } }
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try packed.prefix(length).write(to: file)
+        var found = 0
+        try LineReader.readPacked(file, words: ["word"]) { _ in found += 1 }
+        #expect(found == 2)
+    }
 }

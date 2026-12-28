@@ -57,8 +57,8 @@ struct LineReader {
                 try chunk.withUnsafeBytes { (packed: UnsafeRawBufferPointer) in
                     var input = ZSTD_inBuffer(src: packed.baseAddress, size: packed.count, pos: 0)
                     var isFull = false
-                    // A full room may mean that there is more inside, even when all the input is taken.
-                    while input.pos < input.size || isFull {
+                    // A full room may mean that there is more inside, even when all the input is taken. Not at the end of a frame.
+                    while input.pos < input.size || isFull && result != 0 {
                         let count = try room.withUnsafeMutableBytes { space in
                             var output = ZSTD_outBuffer(dst: space.baseAddress, size: space.count, pos: 0)
                             result = ZSTD_decompressStream(unpacker, &output, &input)

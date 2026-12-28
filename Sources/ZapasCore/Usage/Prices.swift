@@ -96,6 +96,8 @@ public struct Prices: Equatable, Sendable {
     }
 
     public subscript(model: String) -> Price? {
+        // An older version can have a price of its own.
+        if let price = known[model.lowercased()] { return price }
         let plain = Self.renamed[Self.plain(model)] ?? Self.plain(model)
         if let price = known[plain] { return price }
         // Antigravity names the same model apart for every depth of thinking.
@@ -109,13 +111,13 @@ public struct Prices: Equatable, Sendable {
     /// Antigravity names a model apart for every depth of thinking, and in a list that is one model.
     static func family(_ model: String) -> String { plain(model).replacing(#/(-(tiered|thinking|minimal|low|medium|high|xhigh))+$/#, with: "") }
 
-    /// "us.anthropic.claude-opus-4-5-20251101-v1:0" and "claude-opus-4-5[1m]" are "claude-opus-4-5".
+    /// "us.anthropic.claude-opus-4-5-20251101-v1:0" and "claude-opus-4-5[1m]" are "claude-opus-4-5", "gpt-4.1-2025-04-14" is "gpt-4.1".
     static func plain(_ model: String) -> String {
         var name = Substring(model.lowercased())
         if let slash = name.lastIndex(of: "/") { name = name[name.index(after: slash)...] }
         if let maker = name.firstRange(of: "anthropic.") { name = name[maker.upperBound...] }
         if let end = name.firstIndex(where: { "[@:".contains($0) }) { name = name[..<end] }
         name = name.replacing(#/-v\d+$/#, with: "")
-        return String(name.replacing(#/-20\d{6}$/#, with: ""))
+        return String(name.replacing(#/-20\d\d-?\d\d-?\d\d$/#, with: ""))
     }
 }

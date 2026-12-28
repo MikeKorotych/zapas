@@ -31,7 +31,8 @@ final class ChildProcess {
         deadline = Date().addingTimeInterval(timeout)
         process.executableURL = executable
         process.arguments = arguments
-        process.environment = Self.environment
+        // A tool installed with Node starts the `node` that lies next to it.
+        process.environment = Self.environment.merging(["PATH": executable.deletingLastPathComponent().path + ":" + Self.environment["PATH"]!]) { $1 }
         process.currentDirectoryURL = try Self.emptyFolder()
         process.standardInput = input
         process.standardOutput = output
@@ -83,7 +84,8 @@ final class ChildProcess {
         // The reason of a failure may come a moment after the end of the output.
         let err = errors.fileHandleForReading.fileDescriptor
         var waiting = pollfd(fd: err, events: Int16(POLLIN), revents: 0)
-        while isErrorOpen, poll(&waiting, 1, 500) > 0 {
+        let limit = min(deadline, Date().addingTimeInterval(2))
+        while isErrorOpen, limit.timeIntervalSinceNow > 0, poll(&waiting, 1, 500) > 0 {
             let chunk = Self.read(err)
             isErrorOpen = !chunk.isEmpty
             errorTail = (errorTail + chunk).suffix(2000)

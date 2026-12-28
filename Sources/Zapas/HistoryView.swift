@@ -37,7 +37,9 @@ struct HistoryView: View {
         }
         .monospacedDigit()
         .frame(width: Self.width).frame(minHeight: 480, maxHeight: .infinity)
+        .onDisappear { ledger.isWindowOpen = false }
         .onAppear {
+            ledger.isWindowOpen = true
             store.countSpending()
             ledger.load([period])
         }

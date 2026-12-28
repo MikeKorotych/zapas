@@ -25,6 +25,9 @@ final class Ledger: ObservableObject {
     /// There is something to count on this Mac.
     @Published private(set) var hasLogs: Bool
 
+    /// The history window shows newer numbers while it is open, whether the block is on the panel or not.
+    var isWindowOpen = false
+
     private static let allowedKey = "countsSpending", periodKey = "spendingPeriod", unitKey = "spendingUnit", askedKey = "pricesAskedAt"
     private let isDemo: Bool
     private let history = UsageHistory()
