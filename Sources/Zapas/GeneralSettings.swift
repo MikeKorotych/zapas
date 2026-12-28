@@ -66,7 +66,7 @@ struct GeneralSettings: View {
                 LabeledContent(t("Код", "Code")) { Link("github.com/MikeKorotych/zapas", destination: Project.url) }
             }
         }
-        .formStyle(.grouped).toggleStyle(.checkbox)
+        .formStyle(.grouped).toggleStyle(.green(.checkbox))
         .frame(width: 560, height: 700)
     }
 }

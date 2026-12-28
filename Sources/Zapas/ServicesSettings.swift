@@ -94,7 +94,7 @@ private struct Named<Control: View>: View {
         let isWaiting = isWelcome && !store.found.contains(service) && !store.isConnected(service)
         let isOn = store.arrangement.isOn(service) || isWaiting
         HStack(spacing: 10) {
-            if !isWaiting { Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.checkbox).labelsHidden()
+            if !isWaiting { Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.green(.checkbox)).labelsHidden()
                 .help(isOn ? t("Вимкнути \(service.name)", "Turn off \(service.name)") : t("Увімкнути \(service.name)", "Turn on \(service.name)")) }
             ServiceIcon(service: service, size: 18).frame(width: 22).opacity(isOn ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {

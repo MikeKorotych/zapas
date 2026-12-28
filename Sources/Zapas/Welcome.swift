@@ -35,7 +35,7 @@ struct WelcomeView: View {
                     LoginToggle(store: store)
                 }
             }
-            .formStyle(.grouped).toggleStyle(.checkbox).environment(\.isWelcome, true)
+            .formStyle(.grouped).toggleStyle(.green(.checkbox)).environment(\.isWelcome, true)
             Divider()
             HStack {
                 Text(t("Усе це є й у налаштуваннях.", "All of this is in the settings too.")).font(.callout).foregroundStyle(.secondary)

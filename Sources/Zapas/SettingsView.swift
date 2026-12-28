@@ -68,6 +68,7 @@ private struct PanelSettings: View {
                     Text(t("Риска часу на смугах", "Time tick on the bars"))
                     Text(t("Скільки часу лишилося до оновлення. Смуга коротша за риску: ліміт іде швидше, ніж час.", "How much time is left until the reset. A bar shorter than the tick: the limit goes faster than time."))
                 }
+                .toggleStyle(.green(.automatic))
             }
             Section {
                 HStack {
@@ -104,7 +105,7 @@ private struct BlockRow: View {
         let block = item.block
         HStack(spacing: 8) {
             DragHandle(id: block, name: block.title, ids: store.arrangement.items.map(\.block), order: order) { store.arrangement.move($0, to: $1) }
-            Toggle(block.title, isOn: Binding(get: { item.isShown }, set: { store.arrangement.setShown(block, $0) })).toggleStyle(.checkbox)
+            Toggle(block.title, isOn: Binding(get: { item.isShown }, set: { store.arrangement.setShown(block, $0) })).toggleStyle(.green(.checkbox))
             Spacer()
             Segments(t("Вигляд: \(block.title)", "Look: \(block.title)"), selection: Binding(get: { item.style }, set: { store.arrangement.setStyle(block, $0) }), of: block.styles, name: \.title)
                 .disabled(!item.isShown)

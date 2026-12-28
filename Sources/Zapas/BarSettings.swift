@@ -67,7 +67,7 @@ private struct BarRow: View {
                 }
                 .contentShape(.rect)
             }
-            .toggleStyle(.checkbox)
+            .toggleStyle(.green(.checkbox))
             Group {
                 if let reading = store.reading(service) {
                     choices(reading).disabled(!isShown)
@@ -103,7 +103,7 @@ private struct BarRow: View {
             }
             .disabled(!hasText).help(hasText ? "" : t("Вибраний вигляд показує лише ліміти.", "The chosen look shows only limits."))
         }
-        .toggleStyle(.checkbox).controlSize(.small)
+        .toggleStyle(.green(.checkbox)).controlSize(.small)
     }
 
     private func check(_ title: String, _ isOn: Bool, _ set: @escaping (Bool) -> Void) -> some View {

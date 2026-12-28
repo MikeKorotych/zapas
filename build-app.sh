@@ -20,6 +20,9 @@ rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/Zapas"
 cp -R Resources/icons "$app/Contents/Resources/icons"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# The accent colour of the app. Made of Resources/Assets.xcassets, which needs the whole Xcode:
+# xcrun actool Resources/Assets.xcassets --compile Resources --platform macosx --minimum-deployment-target 26.0 --accent-color AccentColor --output-partial-info-plist /dev/null
+cp Resources/Assets.car "$app/Contents/Resources/Assets.car"
 cp NOTICE "$app/Contents/Resources/NOTICE"
 # macOS learns the languages of the app from these folders. The texts themselves are in the code.
 localized() {
@@ -36,6 +39,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Zapas</string>
 <key>CFBundleDisplayName</key><string>Zapas</string>
 <key>CFBundleExecutable</key><string>Zapas</string>
+<key>NSAccentColorName</key><string>AccentColor</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.6.2</string>
