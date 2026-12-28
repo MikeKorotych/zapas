@@ -6,13 +6,13 @@ struct ReleaseTests {
     private let notes = "- Updates by itself.\n- Faster.\n\nOpen the disk image.\n\n---\n\n- Оновлюється сам.\n- Швидше.\n\nВідкрийте образ.\n"
 
     @Test func newsAreInTheLanguageOfTheApp() {
-        #expect(Release(version: "1.5", notes: notes, language: .english).news == ["Updates by itself.", "Faster."])
-        #expect(Release(version: "1.5", notes: notes, language: .ukrainian).news == ["Оновлюється сам.", "Швидше."])
+        #expect(Release(version: "1.5", notes: notes).news(in: .english) == ["Updates by itself.", "Faster."])
+        #expect(Release(version: "1.5", notes: notes).news(in: .ukrainian) == ["Оновлюється сам.", "Швидше."])
     }
 
     @Test func notesMayBeMissingOrInOneLanguage() {
-        #expect(Release(version: "1.5", notes: nil, language: .english).news.isEmpty)
-        #expect(Release(version: "1.5", notes: "- Only this.", language: .ukrainian).news == ["Only this."])
+        #expect(Release(version: "1.5", notes: nil).news(in: .english).isEmpty)
+        #expect(Release(version: "1.5", notes: "- Only this.").news(in: .ukrainian) == ["Only this."])
     }
 
     @Test func onlyTheFirstLookOfADayIsCounted() {

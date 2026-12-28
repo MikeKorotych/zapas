@@ -3,15 +3,19 @@ import Foundation
 /// What is known about a version newer than this one.
 public struct Release: Equatable, Sendable {
     public var version: String
-    /// What has changed, in the language of the app, a line for each thing.
-    public var news: [String]
+    /// Both languages, English first, with a line of dashes between them.
+    private var notes: String
 
-    /// The notes hold both languages, English first, with a line of dashes between them. Only the points of the list are news.
-    public init(version: String, notes: String?, language: Language = .current) {
-        self.version = version
-        let parts = (notes ?? "").components(separatedBy: "\n---\n")
+    public init(version: String, notes: String?) { (self.version, self.notes) = (version, notes ?? "") }
+
+    /// What has changed, in the language of the app, a line for each thing.
+    public var news: [String] { news(in: .current) }
+
+    /// Only the points of the list are news.
+    func news(in language: Language) -> [String] {
+        let parts = notes.components(separatedBy: "\n---\n")
         let mine = language == .ukrainian ? parts.last! : parts[0]
-        news = mine.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+        return mine.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
     }
 }
 

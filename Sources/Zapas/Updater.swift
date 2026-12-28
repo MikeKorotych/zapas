@@ -85,7 +85,7 @@ final class Updater: NSObject, ObservableObject {
     }
 
     func look(byHand: Bool = false) {
-        guard let sparkle, !sparkle.sessionInProgress else { return }
+        guard let sparkle, !sparkle.sessionInProgress, !isBusy else { return }
         answer = nil
         isLooking = byHand
         lookedAt = Date()
@@ -108,9 +108,13 @@ final class Updater: NSObject, ObservableObject {
     // MARK: Installing
 
     func install() {
-        guard let sparkle, release != nil, sparkle.canCheckForUpdates else { return }
+        guard let sparkle, release != nil, !isBusy else { return }
         stage = .downloading(nil)
-        sparkle.checkForUpdates()
+        Task {
+            // A look may be going on, and the update can only start after it.
+            for _ in 0..<180 where !sparkle.canCheckForUpdates { try? await Task.sleep(for: .milliseconds(500)) }
+            if sparkle.canCheckForUpdates { sparkle.checkForUpdates() } else { stage = .failed(t("Не вдалося почати оновлення.", "The update could not start.")) }
+        }
     }
 
     private func found(_ item: SUAppcastItem) {
@@ -121,11 +125,7 @@ final class Updater: NSObject, ObservableObject {
         guard stage == .waiting else { return }
         // “Later” holds for the updates without asking too.
         if installsByItself, laterUntil < Date(), !NSApp.isActive {
-            // The look is still going on; the next one can only start after it.
-            Task {
-                try? await Task.sleep(for: .seconds(1))
-                install()
-            }
+            install()
         } else if UserDefaults.standard.string(forKey: Self.toldKey) != release.version {
             UserDefaults.standard.set(release.version, forKey: Self.toldKey)
             Task { await notifier.deliver(release) }
