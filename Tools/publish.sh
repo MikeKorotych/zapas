@@ -14,4 +14,4 @@ git add appcast.xml
 git commit -q -m "Feed: $version"
 git push origin main:main
 # The Homebrew cask names the version too. The tap is its own repository, next to this one.
-if [ -x ../homebrew-tap/bump.sh ]; then ../homebrew-tap/bump.sh zapas "$version" "$image"; fi
+if [ -x ../homebrew-tap/bump.sh ]; then ../homebrew-tap/bump.sh zapas "$version" "$PWD/$image"; fi
