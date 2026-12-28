@@ -200,7 +200,7 @@ final class Store: ObservableObject {
         refreshSpending(trigger)
         if trigger != .background, !isOnline { askedOffline = now }
         guard !isDemo, isOnline, trigger != .background || refreshRate != .onlyOpened else { return }
-        if trigger != .background { hurry(true) } else if refreshing.isEmpty { hurry(false) }
+        if trigger != .background { Source.hurry(true) } else if !isAsking { Source.hurry(false) }
         for service in arrangement.watched where !refreshing.contains(service) && isWorthAsking(service, trigger) {
             let record = snapshot[service]
             // A window that has started over since the last answer makes that answer useless.
@@ -212,9 +212,12 @@ final class Store: ObservableObject {
         refreshClaudeResets(trigger)
     }
 
-    private func hurry(_ isAwaited: Bool) {
-        ToolSource.hurry(isAwaited)
-        WebReader.shared.limit = isAwaited ? 3 : 1
+    /// The resets of Claude have a page of their own and are not among the services.
+    private var isAsking: Bool { !refreshing.isEmpty || isReadingClaudeResets }
+
+    private var hasProblems: Bool {
+        arrangement.watched.contains { snapshot[$0].problem != nil }
+            || arrangement.isOn(.claude) && snapshot.claudeResets.isConnected && snapshot.claudeResets.problem != nil
     }
 
     /// The refresh button: the numbers and a new version of the app.
@@ -226,9 +229,9 @@ final class Store: ObservableObject {
         answer = .working
         Task {
             try? await Task.sleep(for: .seconds(0.7))
-            while press == presses, !refreshing.isEmpty { try? await Task.sleep(for: .seconds(0.1)) }
+            while press == presses, isAsking { try? await Task.sleep(for: .seconds(0.1)) }
             guard press == presses else { return }
-            answer = isOnline && arrangement.watched.allSatisfy { snapshot[$0].problem == nil } ? .done : .none
+            answer = isOnline && !hasProblems ? .done : .none
             try? await Task.sleep(for: .seconds(1.5))
             if press == presses { answer = .none }
         }

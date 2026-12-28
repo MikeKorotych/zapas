@@ -106,6 +106,12 @@ final class WebReader {
 
 /// Asks a service in whatever way it can be asked.
 enum Source {
+    /// While somebody waits, a few are asked at once.
+    @MainActor static func hurry(_ isAwaited: Bool) {
+        ToolSource.hurry(isAwaited)
+        WebReader.shared.limit = isAwaited ? 3 : 1
+    }
+
     @MainActor static func read(_ service: ServiceID) async throws -> Reading {
         switch service.connection {
         case .cli: try await ToolSource.read(service)

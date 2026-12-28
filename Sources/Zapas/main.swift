@@ -15,9 +15,9 @@ case "--probe":
     _ = NSApplication.shared
     var isDone = false
     if arguments.contains("--times") {
-        ToolSource.hurry(!arguments.contains("--apart"))
         let started = Date()
         Task { @MainActor in
+            Source.hurry(!arguments.contains("--apart"))
             await withTaskGroup(of: String.self) { group in
                 for service in named.isEmpty ? [.claude, .codex, .antigravity, .grok] : named {
                     group.addTask { "\(service.name) \((try? await Source.read(service)) == nil ? "–" : "+") \(String(format: "%.1f", Date().timeIntervalSince(started)))" }
