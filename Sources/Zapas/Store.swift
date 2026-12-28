@@ -200,8 +200,10 @@ final class Store: ObservableObject {
             defer { isReadingClaudeResets = false }
             do {
                 let site = WebSite.of(.claude)
-                accept(try await WebReader.shared.read(site), from: site)
+                let reading = try await WebReader.shared.read(site)
+                if snapshot.claudeResets.isConnected { accept(reading, from: site) }
             } catch {
+                guard snapshot.claudeResets.isConnected else { return }
                 refuse(error as? SourceError ?? .failed(t("Не вдалося оновити", "Could not update")), in: \.claudeResets)
             }
         }
@@ -236,9 +238,10 @@ final class Store: ObservableObject {
         defer { refreshing.remove(service) }
         do {
             let reading = try await Source.read(service)
-            if !isOutdated { accept(reading, from: service) }
+            // Disconnected while the answer was on its way: it must not connect the service again.
+            if !isOutdated, service.connection == .cli || isConnected(service) { accept(reading, from: service) }
         } catch {
-            guard !isOutdated else { return }
+            guard !isOutdated, service.connection == .cli || isConnected(service) else { return }
             refuse(error as? SourceError ?? .failed(t("Не вдалося оновити", "Could not update")), from: service)
         }
     }
@@ -329,7 +332,16 @@ final class Store: ObservableObject {
                 let (outcome, reading) = try await ToolSource.useCodexReset(attempt.card, key: attempt.key)
                 UserDefaults.standard.removeObject(forKey: Self.resetAttemptKey)
                 codexResetAt = Date()
-                if let reading { accept(reading, from: .codex, isNews: false) }
+                if let reading {
+                    accept(reading, from: .codex, isNews: false)
+                } else {
+                    // The new limits did not come. The used card must not be offered again, and the limits are asked for at once.
+                    if outcome != .nothingToReset, let used = snapshot[.codex].reading?.resetCards?.firstIndex(where: { $0.id == attempt.card }) {
+                        snapshot[.codex].reading?.resetCards?.remove(at: used)
+                        save()
+                    }
+                    if refreshing.insert(.codex).inserted { Task { await ask(.codex) } }
+                }
                 reset = ResetCase(service: .codex, stage: .done(ResetStage.words(for: outcome)))
             } catch {
                 reset = ResetCase(service: .codex, stage: .failed((error as? SourceError)?.message ?? error.localizedDescription))

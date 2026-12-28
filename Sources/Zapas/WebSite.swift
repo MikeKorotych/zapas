@@ -51,11 +51,14 @@ struct WebSite: Sendable {
         if (list.denied) return JSON.stringify({signedOut: true});
         if (!Array.isArray(list.body)) return null;
         const accounts = [];
+        let denied = false;
         const subscriptions = list.body.filter(org => (org.capabilities || []).includes('chat')).slice(0, 10);
         for (const org of subscriptions) {
           const usage = await get(`/api/organizations/${encodeURIComponent(org.uuid)}/usage?cedar_ember=1&skip_spend=1`);
           if (usage.body) accounts.push({cedar_ember: usage.body.cedar_ember || null});
+          denied = denied || !!usage.denied;
         }
+        if (denied && !accounts.length) return JSON.stringify({signedOut: true});
         return subscriptions.length && !accounts.length ? null : JSON.stringify({accounts});
         """,
         parse: { try ClaudeResetsParser.reading($0, at: $1) })
