@@ -5,22 +5,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.5.1</title>
-      <pubDate>Mon, 28 Dec 2026 10:47:17 +0000</pubDate>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
+      <title>Zapas 1.6</title>
+      <pubDate>Mon, 28 Dec 2026 15:37:02 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- The tick that shows the time left no longer has a grey blot next to it on the rings and the bars.
-- The empty part of the bars is easier to see.
+      <description sparkle:format="plain-text"><![CDATA[- Spending history: how many tokens Claude Code, Codex, Antigravity and Grok used in a day, a week, a month or three, and what they would cost at API prices, by service and by model. Zapas counts only after you agree, from the logs on this Mac.
+- Two new services: GitHub Copilot and Grok Build (formerly Cursor). Turn them on in Settings > Services.
+- The first launch finds the tools on your Mac, turns on only those and shows what else you can connect.
+- Opening the panel also looks for a new version, so an update shows up sooner.
 
 ---
 
-- Біля риски часу на кільцях і смугах більше немає сірої плями.
-- Порожню частину смуг тепер краще видно.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.5.1/Zapas-1.5.1.dmg" type="application/octet-stream" sparkle:edSignature="ZOJmmEbaA3jWNVDV+FerPeGMxO8fiBGsJWh/hizhgxFRewlxbRkGKbom07jGrqYJxsq+CFeUzD9vrgd5Ri4LBg==" length="4777245"></enclosure>
+- Історія витрат: скільки токенів Claude Code, Codex, Antigravity і Grok витратили за день, тиждень, місяць чи три і скільки це коштувало б за цінами API, по сервісах і моделях. «Запас» рахує лише після вашої згоди, з журналів на цьому Mac.
+- Два нові сервіси: GitHub Copilot і Grok Build (раніше Cursor). Увімкнути їх можна в «Налаштування» → «Сервіси».
+- Перший запуск сам знаходить програми на Mac, вмикає лише їх і показує, що ще можна підключити.
+- Відкрита панель тепер теж перевіряє, чи є нова версія, тож про оновлення ви дізнаєтеся швидше.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6/Zapas-1.6.dmg" type="application/octet-stream" sparkle:edSignature="v5xMeoxCX+iE8uepP/BidM/suZXtOGRk1vscyRbHi3OdTsQFWoJ/3W6uh7eVvCpLbj2NpnfAFlIFNagOWQ3/AA==" length="5981827"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: FkJWS/B7/XZvwD+RfUkiZth7RKtEjOhRyW/QcJLWUuMBi31iHNchaPeWhlUuyhvGVlwZgFtKEevUjUyoy+GhCQ==
-length: 1502
+edSignature: Jg4Vv6UDbN4DPd5XS5NVUcT9FA1Q3a+eU9OsSxmXd28XyIZAM+B+SXApq8YAeqQQ0X/V41Y4ufc8mE3gIxEkDA==
+length: 2610
 -->
