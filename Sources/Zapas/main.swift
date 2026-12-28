@@ -9,11 +9,24 @@ func standardInput() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
 switch arguments.first {
 case "--probe":
     // Asks the named services (or the four subscriptions) right now and prints what they said.
+    // `--probe --times [--apart]`: only how long it takes to ask them the way an open panel does, or the clock.
     let named = arguments.dropFirst().compactMap(ServiceID.init)
     // A web page cannot be read without an application and its run loop.
     _ = NSApplication.shared
     var isDone = false
-    Task { @MainActor in
+    if arguments.contains("--times") {
+        ToolSource.hurry(!arguments.contains("--apart"))
+        let started = Date()
+        Task { @MainActor in
+            await withTaskGroup(of: String.self) { group in
+                for service in named.isEmpty ? [.claude, .codex, .antigravity, .grok] : named {
+                    group.addTask { "\(service.name) \((try? await Source.read(service)) == nil ? "–" : "+") \(String(format: "%.1f", Date().timeIntervalSince(started)))" }
+                }
+                for await line in group { print(line) }
+            }
+            isDone = true
+        }
+    } else { Task { @MainActor in
         for service in named.isEmpty ? ServiceID.menuBar : named {
             let started = Date()
             do {
@@ -23,7 +36,7 @@ case "--probe":
             } catch { print("\(service.name): \((error as? SourceError)?.message ?? "\(error)")") }
         }
         isDone = true
-    }
+    } }
     while !isDone { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.2)) }
 
 case "--usage":

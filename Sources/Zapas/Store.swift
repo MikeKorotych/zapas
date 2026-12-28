@@ -8,6 +8,9 @@ import ZapasCore
 final class Store: ObservableObject {
     @Published private(set) var snapshot: Snapshot
     @Published private(set) var refreshing: Set<ServiceID> = []
+    /// How the refresh button answers a press. It always does, even when every number is too fresh to ask again.
+    enum Answer { case none, working, done }
+    @Published private(set) var answer = Answer.none
     /// Moves once a minute. Everything that depends on time is drawn from it.
     @Published private(set) var now = Date()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -67,6 +70,9 @@ final class Store: ObservableObject {
     private let network = NWPathMonitor()
     private var clock: Timer?
     private var isReadingClaudeResets = false
+    private var presses = 0
+    /// The user asked without a network. Right after waking it takes a few seconds to come.
+    private var askedOffline: Date?
     /// An answer to a question asked before this moment still has the old limit and the used card.
     private var codexResetAt: Date?
     /// The user went to use a reset of Claude on its website, so the old number is probably wrong.
@@ -192,7 +198,9 @@ final class Store: ObservableObject {
         now = Date()
         tell()
         refreshSpending(trigger)
+        if trigger != .background, !isOnline { askedOffline = now }
         guard !isDemo, isOnline, trigger != .background || refreshRate != .onlyOpened else { return }
+        if trigger != .background { hurry(true) } else if refreshing.isEmpty { hurry(false) }
         for service in arrangement.watched where !refreshing.contains(service) && isWorthAsking(service, trigger) {
             let record = snapshot[service]
             // A window that has started over since the last answer makes that answer useless.
@@ -202,6 +210,28 @@ final class Store: ObservableObject {
             Task { await ask(service) }
         }
         refreshClaudeResets(trigger)
+    }
+
+    private func hurry(_ isAwaited: Bool) {
+        ToolSource.hurry(isAwaited)
+        WebReader.shared.limit = isAwaited ? 3 : 1
+    }
+
+    /// The refresh button: the numbers and a new version of the app.
+    func press() {
+        refresh(.byHand)
+        updater.lookIfDue(after: 20)
+        presses += 1
+        let press = presses
+        answer = .working
+        Task {
+            try? await Task.sleep(for: .seconds(0.7))
+            while press == presses, !refreshing.isEmpty { try? await Task.sleep(for: .seconds(0.1)) }
+            guard press == presses else { return }
+            answer = isOnline && arrangement.watched.allSatisfy { snapshot[$0].problem == nil } ? .done : .none
+            try? await Task.sleep(for: .seconds(1.5))
+            if press == presses { answer = .none }
+        }
     }
 
     /// The logs are on this Mac, so it works without a network too. A hidden block needs no numbers. By the clock once an
@@ -411,7 +441,9 @@ final class Store: ObservableObject {
             snapshot[service].attempts = Attempts()
         }
         if snapshot.claudeResets.attempts.failures > 0 { snapshot.claudeResets.attempts = Attempts() }
-        refresh(.background)
+        let isAwaited = askedOffline.map { Date().timeIntervalSince($0) < 60 } ?? false
+        askedOffline = nil
+        refresh(isAwaited ? .opened : .background)
     }
 
     /// Made-up numbers never reach the disk, the Keychain or the cookies.

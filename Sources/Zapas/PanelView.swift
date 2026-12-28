@@ -20,7 +20,7 @@ struct PanelView: View {
         .onAppear {
             store.refresh(.opened)
             // Whoever opens the panel sees a new version now and not within the hour.
-            store.updater.lookIfDue(after: 10 * 60)
+            store.updater.lookIfDue(after: 60)
         }
     }
 }
@@ -68,11 +68,11 @@ private struct PanelHeader: View {
             Text(t("Запас", "Zapas")).font(.headline)
             Text(store.isOnline ? t("скільки лишилося", "what is left") : t("немає інтернету", "no internet")).font(.callout).foregroundStyle(Theme.quiet)
             Spacer()
-            Button(t("Оновити", "Refresh"), systemImage: "arrow.clockwise") { store.refresh(.byHand) }
-                .labelStyle(RefreshLabel(isRefreshing: !store.refreshing.isEmpty))
+            Button(t("Оновити", "Refresh"), systemImage: "arrow.clockwise") { store.press() }
+                .labelStyle(RefreshLabel(isRefreshing: !store.refreshing.isEmpty || store.answer == .working, isDone: store.answer == .done))
                 .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut("r").help(hint)
                 .accessibilityElement(children: .ignore).accessibilityLabel(t("Оновити", "Refresh")).accessibilityValue(age).accessibilityAddTraits(.isButton)
-                .accessibilityAction { store.refresh(.byHand) }
+                .accessibilityAction { store.press() }
             Button { openURL(Project.url) } label: {
                 Image(systemName: "gearshape").hidden().overlay { Image(nsImage: Project.mark).resizable().scaledToFit() }
             }
@@ -88,7 +88,13 @@ private struct PanelHeader: View {
     }
 
     private var age: String {
-        store.refreshing.isEmpty ? store.updatedAt.map { t("Оновлено \(Format.age($0, now: store.now))", "Updated \(Format.age($0, now: store.now))") } ?? "" : t("Оновлюю…", "Updating…")
+        store.refreshing.isEmpty ? store.updatedAt.map { t("Оновлено \(Format.age($0, now: store.now))", "Updated \(Format.age($0, now: store.now))") } ?? "" : waiting
+    }
+
+    /// Who has not answered yet, once it is only a few.
+    private var waiting: String {
+        let names = store.arrangement.watched.filter(store.refreshing.contains).map(\.name)
+        return names.isEmpty || names.count > 3 ? t("Оновлюю…", "Updating…") : t("Чекаю: \(names.joined(separator: ", "))", "Waiting for \(names.joined(separator: ", "))")
     }
 
     /// The button is only a picture, so the time of the last answer is here.
@@ -104,11 +110,19 @@ private struct PanelHeader: View {
 /// The arrow or the spinner in the space of the gear, so that all the buttons are the same circle and nothing jumps.
 private struct RefreshLabel: LabelStyle {
     let isRefreshing: Bool
+    let isDone: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         Image(systemName: "gearshape").hidden().overlay {
-            if isRefreshing { ProgressView().controlSize(.mini) } else { configuration.icon }
+            if isRefreshing {
+                ProgressView().controlSize(.mini)
+            } else if isDone {
+                Image(systemName: "checkmark").foregroundStyle(Theme.plenty).transition(.opacity)
+            } else {
+                configuration.icon.transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.2), value: isDone)
     }
 }
 

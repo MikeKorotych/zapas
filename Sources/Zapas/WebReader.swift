@@ -49,21 +49,33 @@ final class SitePage {
     }
 }
 
-/// Opens the pages out of sight, one at a time.
+/// Opens the pages out of sight: one at a time, and a few at once while somebody is waiting.
 @MainActor
 final class WebReader {
     static let shared = WebReader()
 
-    private var previous: Task<Void, Never>?
+    /// Raised in the middle of the work, it lets in those who already wait.
+    var limit = 1 { didSet { letIn() } }
+    private var open = 0
+    private var line: [CheckedContinuation<Void, Never>] = []
 
     func read(_ site: WebSite) async throws -> Reading {
-        let turn = previous
-        let work = Task { () async throws -> Reading in
-            await turn?.value
-            return try await self.load(site)
+        await withCheckedContinuation { turn in
+            line.append(turn)
+            letIn()
         }
-        previous = Task { _ = try? await work.value }
-        return try await work.value
+        defer {
+            open -= 1
+            letIn()
+        }
+        return try await load(site)
+    }
+
+    private func letIn() {
+        while open < limit, !line.isEmpty {
+            open += 1
+            line.removeFirst().resume()
+        }
     }
 
     private func load(_ site: WebSite) async throws -> Reading {

@@ -12,12 +12,20 @@ final class ChildProcess {
     private var errorTail = Data()
     private var isErrorOpen = true
 
-    /// Tools are started one after another: together they take a few hundred megabytes and every core.
-    static let queue = DispatchQueue(label: "zapas.tools", qos: .utility)
+    /// While nobody is looking, tools are started one after another: together they take a few hundred megabytes and every core.
+    static let queue = line(at: .utility)
 
-    static func run<T>(_ executable: URL, _ arguments: [String], timeout: TimeInterval, on queue: DispatchQueue = queue, _ talk: @escaping (ChildProcess) throws -> T) async throws -> T {
+    /// A line of tools where one waits for another.
+    static func line(at quality: QualityOfService) -> OperationQueue {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = quality
+        return queue
+    }
+
+    static func run<T>(_ executable: URL, _ arguments: [String], timeout: TimeInterval, on queue: OperationQueue = queue, _ talk: @escaping (ChildProcess) throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
-            queue.async {
+            queue.addOperation {
                 continuation.resume(with: Result {
                     let child = try ChildProcess(executable, arguments, timeout: timeout)
                     defer { child.finish() }

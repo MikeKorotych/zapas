@@ -220,6 +220,20 @@ private let kyiv: Calendar = {
 
 /// The tools run on a queue of their own, which speaks the language of the Mac and not the one of a test.
 @Suite struct ChildProcessTests {
+    /// The second one waits for the first, which goes on until the second has started.
+    @Test func whoeverStandsInLineIsLetInWhenSomebodyWaits() async throws {
+        let line = ChildProcess.line(at: .userInitiated)
+        let shell = URL(filePath: "/bin/sh"), mark = "started-\(UUID().uuidString)"
+        async let first = ChildProcess.run(shell, ["-c", "for i in $(seq 100); do [ -f \(mark) ] && { rm \(mark); echo together; exit; }; sleep 0.1; done"], timeout: 15, on: line) { try $0.wholeOutput() }
+        try await Task.sleep(for: .seconds(0.3))
+        async let second = ChildProcess.run(shell, ["-c", "touch \(mark); echo two"], timeout: 15, on: line) { try $0.wholeOutput() }
+        try await Task.sleep(for: .seconds(0.5))
+        #expect(line.operationCount == 2)
+        line.maxConcurrentOperationCount = 4
+        #expect(String(decoding: try await first, as: UTF8.self).contains("together"))
+        _ = try await second
+    }
+
     private let shell = URL(filePath: "/bin/sh")
 
     /// The answer is several times longer than a pipe holds, and there is noise before it.
@@ -271,7 +285,7 @@ private let kyiv: Calendar = {
 
     @Test func aToolThatKeepsComplainingDoesNotHoldTheOthersUp() async throws {
         let start = Date()
-        let output = try await ChildProcess.run(URL(filePath: "/bin/sh"), ["-c", "echo done; exec 1>&-; while true; do echo noise >&2; sleep 0.1; done"], timeout: 1, on: DispatchQueue(label: "noise")) { try $0.wholeOutput() }
+        let output = try await ChildProcess.run(URL(filePath: "/bin/sh"), ["-c", "echo done; exec 1>&-; while true; do echo noise >&2; sleep 0.1; done"], timeout: 1, on: ChildProcess.line(at: .userInitiated)) { try $0.wholeOutput() }
         #expect(String(decoding: output, as: UTF8.self) == "done\n")
         #expect(Date().timeIntervalSince(start) < 8)
     }
