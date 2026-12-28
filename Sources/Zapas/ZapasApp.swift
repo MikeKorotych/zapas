@@ -24,6 +24,21 @@ struct ZapasApp: App {
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
+
+        Window(t("Вітаємо", "Welcome"), id: "welcome") {
+            WelcomeView(store: store).id(store.language).modifier(InTheDock()).preferredColorScheme(Self.scheme)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+
+        Window(t("Історія витрат", "Spending history"), id: "history") {
+            HistoryView(store: store).id(store.language).modifier(InTheDock()).preferredColorScheme(Self.scheme)
+        }
+        .defaultSize(width: HistoryView.width, height: 800)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
     }
 
     private static let scheme: ColorScheme? = CommandLine.arguments.contains("--light") ? .light : nil
@@ -43,6 +58,8 @@ private struct MenuBarLabel: View {
                 store.notifier.openPanel = { openWindow(id: "panel") }
                 let arguments = CommandLine.arguments
                 if arguments.contains("--panel") { openWindow(id: "panel") }
+                if store.isFirstLaunch || arguments.contains("--welcome") { openWindow(id: "welcome") }
+                if arguments.contains("--history") { openWindow(id: "history") }
                 // `--settings [panel|bar|services|general]`
                 if let flag = arguments.firstIndex(of: "--settings") {
                     store.openSettings(at: arguments.dropFirst(flag + 1).first.flatMap(SettingsTab.init) ?? .panel, with: openSettings)

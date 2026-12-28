@@ -71,8 +71,8 @@ final class Updater: NSObject, ObservableObject {
     // MARK: Looking
 
     /// The clock counts no sleep, so the time since the last look is what decides.
-    func lookIfDue() {
-        guard looksByItself, Date().timeIntervalSince(lookedAt) >= ReleaseFeed.pace else { return }
+    func lookIfDue(after pause: TimeInterval = ReleaseFeed.pace) {
+        guard looksByItself, Date().timeIntervalSince(lookedAt) >= pause else { return }
         look()
     }
 

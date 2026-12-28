@@ -80,6 +80,14 @@ final class ChildProcess {
     func wholeOutput() throws -> Data {
         try? input.fileHandleForWriting.close()
         while try readMore() {}
+        // The reason of a failure may come a moment after the end of the output.
+        let err = errors.fileHandleForReading.fileDescriptor
+        var waiting = pollfd(fd: err, events: Int16(POLLIN), revents: 0)
+        while isErrorOpen, poll(&waiting, 1, 500) > 0 {
+            let chunk = Self.read(err)
+            isErrorOpen = !chunk.isEmpty
+            errorTail = (errorTail + chunk).suffix(2000)
+        }
         return buffer
     }
 

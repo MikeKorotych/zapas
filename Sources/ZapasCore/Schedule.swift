@@ -46,9 +46,9 @@ extension ServiceID {
         case .claude: Pace(background: 15 * 60, opened: 5 * 60, byHand: 3 * 60)
         case .codex: Pace(background: 5 * 60, opened: 2 * 60, byHand: 20)
         case .antigravity, .grok: Pace(background: 10 * 60, opened: 2 * 60, byHand: 20)
-        case .openRouter, .elevenLabs, .higgsfield: Pace(background: 15 * 60, opened: 2 * 60, byHand: 20)
+        case .copilot, .openRouter, .elevenLabs, .higgsfield: Pace(background: 15 * 60, opened: 2 * 60, byHand: 20)
         // A whole web page is loaded for each of these, and the balances change slowly.
-        case .claudeAPI, .openAI, .googleCloud, .miniMax: Pace(background: 60 * 60, opened: 20 * 60, byHand: 60)
+        case .cursor, .claudeAPI, .openAI, .googleCloud, .miniMax: Pace(background: 60 * 60, opened: 20 * 60, byHand: 60)
         }
     }
 }

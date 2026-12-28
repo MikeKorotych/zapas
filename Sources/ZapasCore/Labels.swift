@@ -18,7 +18,7 @@ extension Snapshot {
 enum Labels {
     private static let pairs = [
         ("Тиждень", "Week"), ("тиждень", "week"), ("Місяць", "Month"), ("День", "Day"), ("Ліміт", "Limit"), ("Кредити", "Credits"),
-        ("гранти", "grants"), ("Claude і GPT", "Claude and GPT"),
+        ("гранти", "grants"), ("Преміум-запити", "Premium requests"), ("Чат", "Chat"), ("Доповнення", "Completions"), ("Claude і GPT", "Claude and GPT"),
     ]
 
     /// "Gemini · 5 год" is "Gemini · 5 h". What the services name themselves stays as it is.

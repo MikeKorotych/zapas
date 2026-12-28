@@ -19,7 +19,8 @@ struct PanelView: View {
         .frame(width: PanelContent.width)
         .onAppear {
             store.refresh(.opened)
-            store.updater.lookIfDue()
+            // Whoever opens the panel sees a new version now and not within the hour.
+            store.updater.lookIfDue(after: 10 * 60)
         }
     }
 }
@@ -124,6 +125,7 @@ private struct BlockView: View {
             switch item.block {
             case .attention: AttentionBlock(items: attention, isShort: item.style == .line)
             case .subscriptions: SubscriptionsBlock(store: store, style: item.style)
+            case .spending: SpendingBlock(ledger: store.ledger, style: item.style, answer: store.setSpending)
             case .credits: CreditsBlock(store: store, style: item.style)
             case .studios: StudiosBlock(store: store, style: item.style)
             }

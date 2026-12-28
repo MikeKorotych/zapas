@@ -2,7 +2,7 @@ import Foundation
 
 /// Every account the app watches. The order here is the order on the screen.
 public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
-    case claude, codex, antigravity, grok
+    case claude, codex, antigravity, grok, copilot, cursor
     case claudeAPI, openAI, googleCloud, openRouter
     case elevenLabs, higgsfield, miniMax
 
@@ -14,6 +14,9 @@ public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .codex: "Codex"
         case .antigravity: "Antigravity"
         case .grok: "Grok"
+        case .copilot: "Copilot"
+        // Until December 2026 it was called Cursor.
+        case .cursor: "Grok Build"
         case .claudeAPI: "Claude API"
         case .openAI: "OpenAI API"
         case .googleCloud: "Google Cloud"
@@ -26,7 +29,7 @@ public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var group: ServiceGroup {
         switch self {
-        case .claude, .codex, .antigravity, .grok: .subscription
+        case .claude, .codex, .antigravity, .grok, .copilot, .cursor: .subscription
         case .claudeAPI, .openAI, .googleCloud, .openRouter: .credits
         case .elevenLabs, .higgsfield, .miniMax: .studio
         }
@@ -34,13 +37,13 @@ public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var connection: Connection {
         switch self {
-        case .claude, .codex, .antigravity, .grok, .higgsfield: .cli
+        case .claude, .codex, .antigravity, .grok, .copilot, .higgsfield: .cli
         case .openRouter, .elevenLabs: .key
-        case .claudeAPI, .openAI, .googleCloud, .miniMax: .web
+        case .cursor, .claudeAPI, .openAI, .googleCloud, .miniMax: .web
         }
     }
 
-    /// The four that are always in the menu bar.
+    /// Their numbers stand in the menu bar.
     public static let menuBar: [ServiceID] = allCases.filter { $0.group == .subscription }
 }
 

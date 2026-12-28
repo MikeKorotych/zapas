@@ -35,6 +35,7 @@ public enum ToolSource {
         case .codex: try await codex(now)
         case .grok: try await grok(now)
         case .antigravity: try await antigravity(now)
+        case .copilot: try await copilot(now)
         case .higgsfield: try await higgsfield(now)
         default: throw SourceError.notConnected
         }
@@ -136,16 +137,42 @@ public enum ToolSource {
         return try HiggsfieldParser.reading(output, at: now())
     }
 
+    // MARK: Copilot
+
+    /// GitHub's own tool asks for the numbers that the editors show. It uses its own sign-in and does not tell it.
+    private static func copilot(_ now: @escaping () -> Date) async throws -> Reading {
+        let output = try await ChildProcess.run(try find("gh"), ["api", "copilot_internal/user"], timeout: 30) { child in
+            let output = try child.wholeOutput()
+            // It prints the refusal too, and says in words what it was.
+            let words = child.complaint
+            if words.contains("HTTP 404") || words.contains("HTTP 403") { throw SourceError.signedOut(t("У цього акаунта GitHub немає Copilot", "This GitHub account has no Copilot")) }
+            guard !output.isEmpty, words.isEmpty else {
+                let meaning = child.meaning(of: words) ?? .failed(t("gh завершився без відповіді", "gh quit without an answer"))
+                if case .signedOut = meaning { throw SourceError.signedOut(t("Увійдіть у Терміналі: gh auth login", "Sign in from Terminal: gh auth login")) }
+                throw meaning
+            }
+            return output
+        }
+        return try CopilotParser.reading(output, at: now())
+    }
+
     // MARK: Finding
 
     static func find(_ name: String) throws -> URL {
         let home = NSHomeDirectory()
-        let folders = ["/opt/homebrew/bin", "\(home)/.local/bin", "\(home)/.\(name)/bin", "/usr/local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin"]
+        var folders = ["/opt/homebrew/bin", "\(home)/.local/bin", "\(home)/.\(name)/bin", "/usr/local/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin",
+                       "\(home)/.volta/bin", "\(home)/Library/pnpm", "\(home)/.local/share/mise/shims", "/opt/local/bin"]
+        // Every version of Node has a folder of its own there. The newest goes first.
+        let versions = URL(filePath: "\(home)/.nvm/versions/node")
+        folders += ((try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }.map { "\(versions.path)/\($0)/bin" }
         guard let path = folders.map({ "\($0)/\(name)" }).first(where: FileManager.default.isExecutableFile) else { throw SourceError.notInstalled(name) }
         return URL(filePath: path)
     }
 
     public static func isInstalled(_ name: String) -> Bool { (try? find(name)) != nil }
+
+    /// The services whose tools are on this Mac.
+    public static func installed() -> [ServiceID] { ServiceID.allCases.filter { $0.tool.map(isInstalled) ?? false } }
 
     /// npm puts a Node script in front of Codex. Started directly, the program itself needs no Node and quits as soon
     /// as it is asked to.
@@ -161,5 +188,20 @@ public enum ToolSource {
             }
         }
         return nil
+    }
+}
+
+extension ServiceID {
+    /// The command of the service that tells the numbers.
+    public var tool: String? {
+        switch self {
+        case .claude: "claude"
+        case .codex: "codex"
+        case .antigravity: "agy"
+        case .grok: "grok"
+        case .copilot: "gh"
+        case .higgsfield: "higgsfield"
+        default: nil
+        }
     }
 }

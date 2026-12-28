@@ -43,13 +43,19 @@ struct ServicesSettings: View {
         }
     }
 
-    @ViewBuilder private func row(_ service: ServiceID) -> some View {
+    private func row(_ service: ServiceID) -> some View { ServiceRow(store: store, service: service) }
+}
+
+/// One service with everything it takes to connect it.
+struct ServiceRow: View {
+    @ObservedObject var store: Store
+    let service: ServiceID
+
+    var body: some View {
         switch service {
         case .claude: ClaudeRow(store: store)
-        case .codex: ToolRow(store: store, service: service, tool: "codex")
-        case .antigravity: ToolRow(store: store, service: service, tool: "agy")
-        case .grok: ToolRow(store: store, service: service, tool: "grok")
-        case .claudeAPI, .openAI, .googleCloud, .miniMax: SiteRow(store: store, service: service)
+        case .codex, .antigravity, .grok, .copilot: ToolRow(store: store, service: service)
+        case .cursor, .claudeAPI, .openAI, .googleCloud, .miniMax: SiteRow(store: store, service: service)
         case .openRouter: KeyRow(store: store, service: service, hint: "openrouter.ai/settings/keys")
         case .elevenLabs: KeyRow(store: store, service: service, hint: t("потрібне право User: Read", "needs the User: Read permission"))
         case .higgsfield: HiggsfieldRow(store: store)
@@ -81,18 +87,21 @@ private struct Named<Control: View>: View {
     let service: ServiceID
     let hint: String
     @ViewBuilder let control: Control
+    @Environment(\.isWelcome) private var isWelcome
 
     var body: some View {
-        let isOn = store.arrangement.isOn(service)
+        // Nothing to switch on yet: it switches on by itself once connected.
+        let isWaiting = isWelcome && !store.found.contains(service) && !store.isConnected(service)
+        let isOn = store.arrangement.isOn(service) || isWaiting
         HStack(spacing: 10) {
-            Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.checkbox).labelsHidden()
-                .help(isOn ? t("Вимкнути \(service.name)", "Turn off \(service.name)") : t("Увімкнути \(service.name)", "Turn on \(service.name)"))
+            if !isWaiting { Toggle(service.name, isOn: Binding(get: { isOn }, set: { store.arrangement.setOn(service, $0) })).toggleStyle(.checkbox).labelsHidden()
+                .help(isOn ? t("Вимкнути \(service.name)", "Turn off \(service.name)") : t("Увімкнути \(service.name)", "Turn on \(service.name)")) }
             ServiceIcon(service: service, size: 18).frame(width: 22).opacity(isOn ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(service.name)
                 HStack(spacing: 6) {
                     if isOn, !hint.isEmpty { Text(hint).foregroundStyle(.secondary) }
-                    StatusText(store: store, service: service)
+                    if !isWaiting { StatusText(store: store, service: service) }
                 }
                 .font(.caption)
             }
@@ -105,9 +114,9 @@ private struct Named<Control: View>: View {
 private struct ToolRow: View {
     @ObservedObject var store: Store
     let service: ServiceID
-    let tool: String
 
     var body: some View {
+        let tool = service.tool ?? ""
         Named(store: store, service: service, hint: t("через \(tool)", "through \(tool)")) { EmptyView() }
     }
 }
@@ -190,7 +199,10 @@ private struct HiggsfieldRow: View {
                     NSPasteboard.general.setString(command, forType: .string)
                 }
                 .help(command)
-                Button(t("Перевірити", "Check")) { store.refresh(.byHand) }
+                Button(t("Перевірити", "Check")) {
+                    store.arrangement.setOn(.higgsfield, true)
+                    store.refresh(.byHand)
+                }
             }
         }
     }

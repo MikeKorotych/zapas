@@ -161,3 +161,72 @@ public enum AntigravityParser {
         return Reading(takenAt: now, meters: meters)
     }
 }
+
+public enum CopilotParser {
+    /// The answer of `copilot_internal/user`, the one that the editors ask for.
+    public static func reading(_ data: Data, at now: Date) throws -> Reading {
+        let answer = try JSON(data: data)
+        let resetsAt = answer["quota_reset_date_utc"].isoDate ?? answer["quota_reset_date"].isoDate ?? answer["limited_user_reset_date"].string.flatMap { day in JSON("\(day)T00:00:00Z").isoDate }
+        func meter(_ id: String, _ title: String, _ left: Double, of whole: Double?, isHeadline: Bool) -> Meter {
+            Meter(id: id, title: title, remaining: left, resetsAt: resetsAt, isHeadline: isHeadline,
+                  detail: whole.map { t("\(Format.count($0 * left)) з \(Format.count($0))", "\(Format.count($0 * left)) of \(Format.count($0))") }, length: 30 * 24 * Meter.hour)
+        }
+        let kinds = [("premium_interactions", t("Преміум-запити", "Premium requests")), ("chat", t("Чат", "Chat")), ("completions", t("Доповнення", "Completions"))]
+        var meters: [Meter] = [], isUnlimited = false
+        for (id, title) in kinds {
+            let quota = answer["quota_snapshots"][id], whole = quota["entitlement"].number
+            if quota["unlimited"].bool == true { isUnlimited = true }
+            guard quota["unlimited"].bool != true, quota["has_quota"].bool != false, whole.map({ $0 > 0 }) ?? true, let left = quota["percent_remaining"].number else { continue }
+            // What stops the work is the chat with its premium requests. Without completions one still goes on.
+            meters.append(meter(id, title, left / 100, of: whole, isHeadline: id != "completions"))
+        }
+        if meters.isEmpty {
+            // The older answer of the free plan.
+            for (id, title) in kinds.dropFirst() {
+                guard let left = answer["limited_user_quotas"][id].number, let whole = answer["monthly_quotas"][id].number, whole > 0 else { continue }
+                meters.append(meter(id, title, left / whole, of: whole, isHeadline: id == "chat"))
+            }
+        }
+        let plan = answer["copilot_plan"].string, isFree = answer["access_type_sku"].string?.contains("free") ?? false
+        guard !meters.isEmpty || isUnlimited else { throw SourceError.unreadable(t("у відповіді GitHub немає лімітів Copilot", "no limits of Copilot in the answer of GitHub")) }
+        return Reading(takenAt: now, plan: isFree ? "Free" : plan.map(planName), meters: meters, notes: meters.isEmpty ? [t("без лімітів", "no limits")] : [])
+    }
+
+    static func planName(_ plan: String) -> String { ["individual": "Pro", "individual_pro": "Pro+"][plan] ?? plan.replacingOccurrences(of: "_", with: " ").capitalized }
+
+    /// Whether anybody uses it: GitHub gives the free plan to every account.
+    public static func isInUse(_ reading: Reading) -> Bool { reading.plan != "Free" || reading.meters.contains { $0.remaining < 1 } }
+}
+
+public enum CursorParser {
+    /// `{"usage": …, "week": …}`: `/api/usage-summary` and `get-sand-usage-status` of cursor.com. The percentages are of what is *used*.
+    public static func reading(_ data: Data, at now: Date) throws -> Reading {
+        let answer = try JSON(data: data), usage = answer["usage"], own = usage["individualUsage"], plan = own["plan"], week = answer["week"]
+        let start = usage["billingCycleStart"].isoDate, end = usage["billingCycleEnd"].isoDate
+        let length = start.flatMap { start in end.map { $0.timeIntervalSince(start) } }
+        func share(_ part: JSON) -> Double? {
+            guard let used = part["used"].number, let limit = part["limit"].number, limit > 0 else { return nil }
+            return used / limit
+        }
+        func money(_ part: JSON) -> String? {
+            guard let used = part["used"].number, let limit = part["limit"].number, limit > 0 else { return nil }
+            let left = Format.money(max(0, limit - used) / 100, "USD"), whole = Format.money(limit / 100, "USD")
+            return t("\(left) з \(whole)", "\(left) of \(whole)")
+        }
+        var meters: [Meter] = []
+        if week["isUnified"].bool == true, let used = week["usagePercent"].number {
+            meters.append(Meter(id: "week", title: t("Тиждень", "Week"), remaining: 1 - used / 100, resetsAt: week["nextResetTimestampUtc"].isoDate ?? week["nextResetTimestampUtc"].unixDate, isHeadline: true, length: Meter.week))
+        }
+        let auto = plan["autoPercentUsed"].number.map { $0 / 100 }, api = plan["apiPercentUsed"].number.map { $0 / 100 }
+        let average = auto.flatMap { auto in api.map { (auto + $0) / 2 } } ?? auto ?? api
+        // A person in a company may have no share of their own, only the common one.
+        let source = [plan, own["overall"], usage["teamUsage"]["pooled"]].first { share($0) != nil }
+        if let used = plan["totalPercentUsed"].number.map({ $0 / 100 }) ?? average ?? source.flatMap(share) {
+            meters.append(Meter(id: "month", title: t("Місяць", "Month"), remaining: 1 - used, resetsAt: end, isHeadline: true, detail: source.flatMap(money), length: length))
+        }
+        if let auto { meters.append(Meter(id: "auto", title: "Auto", remaining: 1 - auto, resetsAt: end, isHeadline: false, length: length)) }
+        if let api { meters.append(Meter(id: "api", title: "API", remaining: 1 - api, resetsAt: end, isHeadline: false, length: length)) }
+        guard !meters.isEmpty || usage["isUnlimited"].bool == true else { throw SourceError.unreadable(t("на cursor.com немає лімітів", "no limits on cursor.com")) }
+        return Reading(takenAt: now, plan: usage["membershipType"].string.map { $0.replacingOccurrences(of: "_", with: " ").capitalized }, meters: meters, notes: meters.isEmpty ? [t("без лімітів", "no limits")] : [])
+    }
+}

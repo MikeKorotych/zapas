@@ -225,3 +225,40 @@ private let now = date("2026-12-24T16:00:00Z")
         #expect(throws: SourceError.self) { try GoogleCloudParser.reading(json("<html>"), at: now) }
     }
 }
+
+@Suite struct NewServiceTests {
+    private let now = Date(timeIntervalSince1970: 1_798_400_000)
+
+    @Test func copilotFree() throws {
+        let answer = #"{"access_type_sku":"free_limited_copilot","copilot_plan":"individual","quota_reset_date_utc":"2027-01-01T00:00:00.000Z","quota_snapshots":{"chat":{"entitlement":200,"has_quota":true,"percent_remaining":75,"unlimited":false},"completions":{"entitlement":2000,"has_quota":true,"percent_remaining":100,"unlimited":false},"premium_interactions":{"entitlement":0,"has_quota":false,"percent_remaining":0,"unlimited":false}}}"#
+        let reading = try CopilotParser.reading(Data(answer.utf8), at: now)
+        #expect(reading.plan == "Free")
+        #expect(reading.meters.map(\.id) == ["chat", "completions"])
+        #expect(reading.headline(at: now)?.remaining == 0.75)
+        #expect(CopilotParser.isInUse(reading))
+    }
+
+    @Test func copilotPaid() throws {
+        let answer = #"{"copilot_plan":"individual_pro","quota_reset_date":"2027-01-01T00:00:00Z","quota_snapshots":{"chat":{"unlimited":true,"percent_remaining":100},"completions":{"unlimited":true,"percent_remaining":100},"premium_interactions":{"entitlement":1500,"percent_remaining":31.5,"unlimited":false}}}"#
+        let reading = try CopilotParser.reading(Data(answer.utf8), at: now)
+        #expect(reading.plan == "Pro+")
+        #expect(reading.meters.map(\.remaining) == [0.315])
+        #expect(throws: SourceError.self) { try CopilotParser.reading(Data("{}".utf8), at: now) }
+    }
+
+    @Test func cursorWithACommonWeek() throws {
+        let answer = #"{"usage":{"membershipType":"pro_plus","billingCycleStart":"2026-12-10T00:00:00.000Z","billingCycleEnd":"2027-01-10T00:00:00.000Z","individualUsage":{"plan":{"used":1500,"limit":7000,"totalPercentUsed":21.4,"autoPercentUsed":10,"apiPercentUsed":40}}},"week":{"isUnified":true,"usagePercent":62,"nextResetTimestampUtc":"2026-12-31T00:00:00.000Z"}}"#
+        let reading = try CursorParser.reading(Data(answer.utf8), at: now)
+        #expect(reading.plan == "Pro Plus")
+        #expect(reading.meters.map(\.id) == ["week", "month", "auto", "api"])
+        #expect(reading.meters.map(\.remaining) == [0.38, 0.786, 0.9, 0.6])
+        #expect(reading.headline(at: now)?.id == "week")
+    }
+
+    @Test func cursorOfACompany() throws {
+        let answer = #"{"usage":{"membershipType":"enterprise","billingCycleEnd":"2027-01-10T00:00:00.000Z","individualUsage":{},"teamUsage":{"pooled":{"used":25000,"limit":100000}}},"week":null}"#
+        let reading = try CursorParser.reading(Data(answer.utf8), at: now)
+        #expect(reading.meters.map(\.remaining) == [0.75])
+        #expect(throws: SourceError.self) { try CursorParser.reading(Data(#"{"usage":{}}"#.utf8), at: now) }
+    }
+}

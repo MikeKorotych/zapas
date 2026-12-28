@@ -27,6 +27,16 @@ enum Theme {
     /// The one main button on a card: white text has to be readable on it.
     static let action = Color(nsColor: rgb(0.11, 0.52, 0.42))
 
+    /// Whose part of a chart it is. Told apart by colour-blind people too, on light and on dark; the name and the sum always stand next to it.
+    static func share(_ service: ServiceID) -> Color {
+        switch service {
+        case .claude: adaptive(rgb(0.96, 0.45, 0.19), rgb(0.91, 0.40, 0.14))
+        case .codex: adaptive(rgb(0.15, 0.49, 0.88), rgb(0.20, 0.55, 0.93))
+        case .antigravity: adaptive(rgb(0.00, 0.72, 0.58), rgb(0.00, 0.66, 0.53))
+        default: adaptive(rgb(0.42, 0.30, 0.89), rgb(0.60, 0.53, 0.94))
+        }
+    }
+
     /// How things on the panel unfold and fold back.
     static let unfolding = Animation.spring(duration: 0.42, bounce: 0)
 

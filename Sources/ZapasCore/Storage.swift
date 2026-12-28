@@ -75,6 +75,8 @@ public enum Storage {
 
     static let file = folder.appending(path: "state.json")
 
+    public static var isEmpty: Bool { !FileManager.default.fileExists(atPath: file.path) }
+
     public static func load() -> Snapshot {
         guard let data = try? Data(contentsOf: file) else { return Snapshot() }
         if let snapshot = try? decoder.decode(Snapshot.self, from: data) { return snapshot }

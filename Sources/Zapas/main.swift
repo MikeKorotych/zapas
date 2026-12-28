@@ -26,6 +26,34 @@ case "--probe":
     }
     while !isDone { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.2)) }
 
+case "--usage":
+    // Counts the tokens from the logs again, apart from what the app has counted, and prints what they come to.
+    let period = arguments.dropFirst().first.flatMap(UsagePeriod.init) ?? .month
+    var isCounted = false
+    Task { @MainActor in
+        let history = UsageHistory(file: FileManager.default.temporaryDirectory.appending(path: "zapas-usage-\(UUID().uuidString).db"))
+        let started = Date()
+        do {
+            try await history.read(ServiceID.withUsage)
+            let passed = Date().timeIntervalSince(started), report = try await history.report(period, of: ServiceID.withUsage, prices: .bundled)
+            print("\(period.title), \(String(format: "%.1f", passed)) s")
+            func line(_ name: String, _ one: Spending) {
+                let tokens = one.tokens
+                print("\(name): \(Format.money(one.dollars, "USD")), \(one.answers) answers, input \(tokens.input), write \(tokens.write) + \(tokens.writeLong), read \(tokens.read), output \(tokens.output)\(one.unpriced > 0 ? ", without a price \(one.unpriced)" : "")")
+            }
+            for service in ServiceID.withUsage {
+                line(service.name, report.services[service] ?? Spending())
+                for model in report.models[service] ?? [] { line("  " + model.name, model.spending) }
+            }
+            line("=", report.total)
+            for column in report.columns { print(column.start.formatted(.iso8601), ServiceID.withUsage.map { "\($0.rawValue) \(Format.money(column.services[$0]?.dollars ?? 0, "USD")) \((column.services[$0]?.tokens.total ?? 0) / 1000)k" }.joined(separator: ", ")) }
+            print("cache saved \(Format.money(report.total.saved, "USD"))")
+        } catch { print(error) }
+        await history.forget()
+        isCounted = true
+    }
+    while !isCounted { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.2)) }
+
 case "--set-key":
     // The key comes through stdin, so it stays out of the shell history and the process list.
     guard let service = arguments.dropFirst().first.flatMap(ServiceID.init), service.connection == .key else {

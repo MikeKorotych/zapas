@@ -9,22 +9,18 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker(t("Мова", "Language"), selection: $store.language) {
-                    Text(t("Як у системі", "Same as the system") + " (\(Language.ofSystem.name))").tag(Language?.none)
-                    Divider()
-                    ForEach(Language.allCases) { Text($0.name).tag(Optional($0)) }
-                }
-                Toggle(t("Запускати при вході в систему", "Open at login"), isOn: Binding(get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
+                LanguagePicker(store: store)
+                LoginToggle(store: store)
                 Picker(t("Оновлювати у фоні", "Background updates"), selection: $store.refreshRate) {
                     ForEach(RefreshRate.allCases) { Text($0.title).tag($0) }
                 }
             } footer: {
                 Text(t("""
-                Щоб дізнатися ліміти підписок, «Запас» щоразу запускає claude, codex, agy і grok, тож рідше оновлення менше \
+                Щоб дізнатися ліміти підписок, «Запас» щоразу запускає claude, codex, agy, grok і gh, тож рідше оновлення менше \
                 навантажує Mac. Баланси із сайтів оновлюються раз на годину, у рідшому режимі раз на три. Відкрита панель і кнопка \
                 «Оновити» працюють однаково завжди.
                 """, """
-                To learn the limits of the subscriptions, Zapas starts claude, codex, agy and grok every time, so rarer updates load the Mac \
+                To learn the limits of the subscriptions, Zapas starts claude, codex, agy, grok and gh every time, so rarer updates load the Mac \
                 less. Balances from websites are updated once an hour, or once in three hours with the rarer choice. Opening the panel and \
                 the Refresh button always work the same.
                 """))
@@ -64,6 +60,7 @@ struct GeneralSettings: View {
                     Text(t("У фоні нічого не оновлюється, тож сповіщення спираються на числа, які були, коли ви востаннє відкривали панель.", "Nothing is updated in the background, so notifications rely on the numbers from the last time you opened the panel."))
                 }
             }
+            if store.ledger.hasLogs { SpendingSettings(store: store, ledger: store.ledger) }
             Section {
                 UpdateSettings(updater: store.updater)
                 LabeledContent(t("Код", "Code")) { Link("github.com/MikeKorotych/zapas", destination: Project.url) }
@@ -71,5 +68,40 @@ struct GeneralSettings: View {
         }
         .formStyle(.grouped).toggleStyle(.checkbox)
         .frame(width: 560, height: 700)
+    }
+}
+
+struct LanguagePicker: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        Picker(t("Мова", "Language"), selection: $store.language) {
+            Text(t("Як у системі", "Same as the system") + " (\(Language.ofSystem.name))").tag(Language?.none)
+            Divider()
+            ForEach(Language.allCases) { Text($0.name).tag(Optional($0)) }
+        }
+    }
+}
+
+struct LoginToggle: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        Toggle(t("Запускати при вході в систему", "Open at login"), isOn: Binding(get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
+    }
+}
+
+struct SpendingSettings: View {
+    @ObservedObject var store: Store
+    @ObservedObject var ledger: Ledger
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { ledger.isAllowed == true }, set: store.setSpending)) {
+                Text(t("Рахувати витрати", "Count the spending"))
+                Text(t("З журналів claude, codex, agy і grok на цьому Mac. Зберігаються лише числа та назви моделей за три місяці, нікуди не надсилаються. Без позначки пораховане стирається.",
+                       "From the logs of claude, codex, agy and grok on this Mac. Only numbers and names of models are kept, for three months, and sent nowhere. Without the check mark what was counted is erased."))
+            }
+        }
     }
 }

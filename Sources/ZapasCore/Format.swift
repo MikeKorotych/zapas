@@ -27,6 +27,38 @@ public enum Format {
         value.formatted(.number.precision(.fractionLength(0)).rounded(rule: .down).locale(locale))
     }
 
+    /// "1,2 млрд", "346 млн", "22 тис.": tokens are never counted to the last one.
+    public static func tokens(_ count: Int) -> String {
+        for (size, name) in [(1e9, t(" млрд", "B")), (1e6, t(" млн", "M")), (1e3, t(" тис.", "K"))] where Double(count) >= size * 0.9995 {
+            let value = Double(count) / size
+            return value.formatted(.number.precision(.fractionLength(value < 99.95 ? 0...1 : 0...0)).locale(locale)) + name
+        }
+        return count.formatted(.number.locale(locale))
+    }
+
+    /// "1 відповідь", "2 відповіді", "5 відповідей"
+    public static func answers(_ count: Int) -> String {
+        let number = count.formatted(.number.locale(locale)), isTeen = (11...14).contains(count % 100)
+        let word = count % 10 == 1 && !isTeen ? "відповідь" : ((2...4).contains(count % 10) && !isTeen ? "відповіді" : "відповідей")
+        return t("\(number) \(word)", "\(number) \(count == 1 ? "answer" : "answers")")
+    }
+
+    /// "$1 254" from a hundred on, "$12,50" below: how a sum of a chart reads.
+    public static func roughMoney(_ dollars: Double) -> String {
+        dollars < 99.995 ? money(dollars, "USD") : "$" + dollars.formatted(.number.precision(.fractionLength(0)).locale(locale))
+    }
+
+    /// "вт, 23 груд."
+    public static func weekday(_ date: Date, calendar: Calendar = .current) -> String {
+        date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    /// "14:00"
+    public static func hour(_ date: Date, calendar: Calendar = .current) -> String {
+        let clock = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        return date.formatted(Language.current == .ukrainian ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits) : clock.hour())
+    }
+
     /// "$12,50": the sign first, as in the services' own dashboards.
     public static func money(_ amount: Double, _ currency: String) -> String {
         let digits = abs(amount).formatted(.number.precision(.fractionLength(2)).locale(locale))

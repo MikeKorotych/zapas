@@ -53,8 +53,14 @@ final class Store: ObservableObject {
     @Published var settingsTab = SettingsTab.panel
     /// The use of a saved limit reset, from the question to the result.
     @Published private(set) var reset: ResetCase?
+    /// Nothing was saved by an earlier launch.
+    let isFirstLaunch: Bool
+    /// The services whose tools were on this Mac at the launch.
+    let found: [ServiceID]
+    let hasCursor = ["Cursor", "Grok Build"].contains { FileManager.default.fileExists(atPath: "/Applications/\($0).app") }
     let notifier: Notifier
     let updater: Updater
+    let ledger: Ledger
 
     /// Made-up numbers and no requests: how the views are checked by screenshot.
     private let isDemo = CommandLine.arguments.contains("--demo")
@@ -71,8 +77,12 @@ final class Store: ObservableObject {
     init() {
         notifier = Notifier()
         updater = Updater(notifier: notifier)
+        ledger = Ledger(isDemo: isDemo)
+        found = isDemo ? [.claude, .codex, .antigravity, .grok, .copilot] : ToolSource.installed()
+        isFirstLaunch = !Self.isTrial && Storage.isEmpty && UserDefaults.standard.data(forKey: Self.arrangementKey) == nil
         snapshot = isDemo ? .demo : Storage.load().relabelled()
-        arrangement = Self.savedArrangement()
+        // GitHub’s tool and Higgsfield’s one say nothing by being there: they are asked below.
+        arrangement = isFirstLaunch ? .first(with: found.filter { $0 != .copilot && $0 != .higgsfield }) : Self.savedArrangement()
         refreshRate = Self.saved(Self.refreshRateKey) ?? .usual
         notices = Self.saved(Self.noticesKey) ?? NoticeSettings()
         told = Self.saved(Self.toldKey) ?? []
@@ -100,6 +110,10 @@ final class Store: ObservableObject {
             network.start(queue: .global(qos: .utility))
         }
         launchAtLoginOnce()
+        if isFirstLaunch {
+            Self.save(arrangement, Self.arrangementKey)
+            for service in found where !arrangement.isOn(service) { Task { await tryOut(service) } }
+        }
         refresh(refreshRate == .onlyOpened ? .opened : .background)
         Task {
             await notifier.check()
@@ -111,7 +125,7 @@ final class Store: ObservableObject {
 
     func reading(_ service: ServiceID) -> Reading? { snapshot.reading(service, at: now) }
 
-    var blocks: [Arrangement.Item] { snapshot.blocks(of: arrangement, at: now) }
+    var blocks: [Arrangement.Item] { snapshot.blocks(of: arrangement, at: now, hasUsage: ledger.hasLogs && !arrangement.counted.isEmpty) }
 
     var attention: [Attention] { snapshot.attention(of: arrangement, at: now) }
 
@@ -187,7 +201,25 @@ final class Store: ObservableObject {
             Task { await ask(service) }
         }
         refreshClaudeResets(trigger)
+        // A hidden block needs no numbers. By the clock once an hour is enough: the tools keep their logs for weeks.
+        if arrangement[.spending].isShown { ledger.update(arrangement.counted, atMostEvery: trigger == .background ? 3600 : 60) }
     }
+
+    /// Switched on by itself only if it has something to say: many have the tool of GitHub and no Copilot.
+    private func tryOut(_ service: ServiceID) async {
+        guard let reading = try? await Source.read(service), service != .copilot || CopilotParser.isInUse(reading) else { return }
+        accept(reading, from: service)
+        arrangement.setOn(service, true)
+    }
+
+    /// The answer to the question whether to count the spending. After a no the panel does not ask again.
+    func setSpending(_ isWanted: Bool) {
+        arrangement.setShown(.spending, isWanted)
+        if isWanted { ledger.allow() } else { ledger.forbid() }
+        if isWanted { countSpending() }
+    }
+
+    func countSpending() { ledger.update(arrangement.counted) }
 
     /// A page of its own with the pace of the other websites.
     private func refreshClaudeResets(_ trigger: Trigger) {
@@ -262,6 +294,8 @@ final class Store: ObservableObject {
         now = Date()
         save()
         tell()
+        // Whoever has just signed in wants to see it.
+        if isFirst, service.connection == .web { arrangement.setOn(service, true) }
     }
 
     /// Tells what has not been told yet. Without the permission nothing is lost: it is told when the permission comes.
@@ -385,6 +419,7 @@ final class Store: ObservableObject {
         snapshot[service].attempts = Attempts()
         snapshot[service].needsSignIn = false
         snapshot[service].problem = nil
+        arrangement.setOn(service, true)
         refresh(.byHand)
     }
 

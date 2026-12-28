@@ -26,6 +26,7 @@ struct WebSite: Sendable {
         case .openAI: openAI
         case .googleCloud: google
         case .miniMax: miniMax
+        case .cursor: cursor
         case .claude: claude
         default: claudePlatform
         }
@@ -147,6 +148,28 @@ struct WebSite: Sendable {
             let text = (try? JSONSerialization.jsonObject(with: data) as? [String: String])?["text"] ?? ""
             return try GoogleCloudParser.reading(Data(text.utf8), at: now)
         })
+
+    // MARK: Cursor, now Grok Build
+
+    /// The new name has not reached the addresses. The common week of limits is only on the plans that have it.
+    private static let cursor = WebSite(
+        service: .cursor, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A06")!,
+        page: URL(string: "https://cursor.com/dashboard")!, domains: ["cursor.com", "cursor.sh", "grok.com", "x.ai"],
+        collect: """
+        if (location.hostname === 'authenticator.cursor.sh') return JSON.stringify({signedOut: true});
+        if (location.hostname !== 'cursor.com' && location.hostname !== 'www.cursor.com') return null;
+        const answer = await fetch('/api/usage-summary', {headers: {accept: 'application/json'}});
+        if (answer.status === 401 || answer.status === 403) return JSON.stringify({signedOut: true});
+        if (!answer.ok) return null;
+        const usage = await answer.json();
+        let week = null;
+        try {
+          const more = await fetch('/api/dashboard/get-sand-usage-status', {method: 'POST', body: '{}', headers: {'content-type': 'application/json'}});
+          if (more.ok) week = await more.json();
+        } catch {}
+        return JSON.stringify({usage, week});
+        """,
+        parse: { try CursorParser.reading($0, at: $1) })
 
     // MARK: MiniMax
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// A part of the panel that can be moved, switched off or drawn in another way.
 public enum Block: String, Codable, CaseIterable, Sendable, Identifiable {
-    case attention, subscriptions, credits, studios
+    case attention, subscriptions, spending, credits, studios
 
     public var id: String { rawValue }
 
@@ -10,6 +10,7 @@ public enum Block: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .attention: t("Увага", "Attention")
         case .subscriptions: t("Підписки", "Subscriptions")
+        case .spending: t("Витрати", "Spending")
         case .credits: t("Кредити API", "API credits")
         case .studios: t("Студії", "Studios")
         }
@@ -20,6 +21,7 @@ public enum Block: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .attention: [.card, .line]
         case .subscriptions: [.bars, .rings, .rows]
+        case .spending: [.columns, .sum]
         case .credits: [.list, .total]
         case .studios: [.list, .tiles]
         }
@@ -27,7 +29,7 @@ public enum Block: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var group: ServiceGroup? {
         switch self {
-        case .attention: nil
+        case .attention, .spending: nil
         case .subscriptions: .subscription
         case .credits: .credits
         case .studios: .studio
@@ -45,6 +47,8 @@ public enum BlockStyle: String, Codable, Sendable, Identifiable {
     case total
     /// The services side by side.
     case tiles
+    /// The spending day by day, or only what it comes to.
+    case columns, sum
 
     public var id: String { rawValue }
 
@@ -58,6 +62,8 @@ public enum BlockStyle: String, Codable, Sendable, Identifiable {
         case .list: t("Список", "List")
         case .total: t("Підсумок", "Total")
         case .tiles: t("Поруч", "Side by side")
+        case .columns: t("Графік", "Chart")
+        case .sum: t("Лише сума", "Only the sum")
         }
     }
 }
@@ -122,6 +128,8 @@ public struct Arrangement: Equatable, Sendable {
     public var barStyle: BarStyle
     /// The tick on the bars and rings: how much time is left until the reset.
     public var showsTime: Bool
+    /// Those that came later than the first saved arrangements. Nobody has asked for them, so after an update they wait switched off.
+    public static let newcomers: Set<ServiceID> = [.copilot, .cursor]
     /// Services that are switched off.
     public private(set) var off: Set<ServiceID>
     /// Services that are watched but not wanted in the menu bar.
@@ -131,7 +139,7 @@ public struct Arrangement: Equatable, Sendable {
     /// Services that show something else than the usual in the menu bar.
     public private(set) var barChoices: [ServiceID: BarChoice]
 
-    public init(items: [Item] = [], barStyle: BarStyle = .oneRow, off: Set<ServiceID> = [], offInBar: Set<ServiceID> = [],
+    public init(items: [Item] = [], barStyle: BarStyle = .oneRow, off: Set<ServiceID> = Arrangement.newcomers, offInBar: Set<ServiceID> = [],
                 order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:], showsTime: Bool = true) {
         var known: [Item] = []
         for item in items where !known.contains(where: { $0.block == item.block }) { known.append(item) }
@@ -151,6 +159,9 @@ public struct Arrangement: Equatable, Sendable {
         self.barChoices = barChoices.filter { $0.value != BarChoice() }
     }
 
+    /// For the very first launch: only what is there, so that the panel does not open with a dozen empty rows.
+    public static func first(with found: [ServiceID]) -> Arrangement { Arrangement(off: Set(ServiceID.allCases).subtracting(found)) }
+
     // MARK: What it means
 
     public func isOn(_ service: ServiceID) -> Bool { !off.contains(service) }
@@ -162,6 +173,9 @@ public struct Arrangement: Equatable, Sendable {
     public var watched: [ServiceID] { order.filter(isOn) }
 
     public func watched(_ group: ServiceGroup) -> [ServiceID] { watched.filter { $0.group == group } }
+
+    /// The services whose tokens are counted.
+    public var counted: [ServiceID] { watched.filter(ServiceID.withUsage.contains) }
 
     public var inBar: [ServiceID] { watched(.subscription).filter { !offInBar.contains($0) } }
 
@@ -229,7 +243,8 @@ extension Arrangement: Codable {
                 item.block.flatMap(Block.init).map { Item($0, isShown: item.isShown ?? true, style: item.style.flatMap(BlockStyle.init)) }
             },
             barStyle: (try? saved.decode(String.self, forKey: .barStyle)).flatMap(BarStyle.init) ?? .oneRow,
-            off: Set(services(.off)), offInBar: Set(services(.offInBar)), order: services(.order),
+            // The order has every service that the saving version knew.
+            off: Set(services(.off)).union(Self.newcomers.subtracting(services(.order))), offInBar: Set(services(.offInBar)), order: services(.order),
             barChoices: choices.reduce(into: [:]) { known, saved in
                 guard let service = ServiceID(rawValue: saved.key) else { return }
                 known[service] = BarChoice(limits: saved.value.limits ?? [], lowest: saved.value.lowest ?? false, reset: saved.value.reset ?? false, credits: saved.value.credits ?? false)
@@ -262,11 +277,16 @@ extension Snapshot {
         Attention.items(Dictionary(uniqueKeysWithValues: arrangement.watched.compactMap { service in reading(service, at: now).map { (service, $0) } }), now: now)
     }
 
-    /// The blocks to draw now. One without a single warning or service would be only a title.
-    public func blocks(of arrangement: Arrangement, at now: Date) -> [Arrangement.Item] {
+    /// The blocks to draw now. One without a single warning or service would be only a title. `hasUsage`: there is something
+    /// to count the spending from.
+    public func blocks(of arrangement: Arrangement, at now: Date, hasUsage: Bool = false) -> [Arrangement.Item] {
         arrangement.items.filter { item in
             guard item.isShown else { return false }
-            return item.block == .attention ? !attention(of: arrangement, at: now).isEmpty : !services(in: item.block, of: arrangement, at: now).isEmpty
+            return switch item.block {
+            case .attention: !attention(of: arrangement, at: now).isEmpty
+            case .spending: hasUsage
+            default: !services(in: item.block, of: arrangement, at: now).isEmpty
+            }
         }
     }
 
