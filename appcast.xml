@@ -5,24 +5,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.5</title>
-      <pubDate>Mon, 28 Dec 2026 10:10:37 +0000</pubDate>
-      <sparkle:version>6</sparkle:version>
-      <sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+      <title>Zapas 1.5.1</title>
+      <pubDate>Mon, 28 Dec 2026 10:47:17 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- Updates come by themselves: a notification, a dot in the menu bar and one Update button on the panel.
-- Saved limit resets of Codex and Claude: see how many you have and get told about a new one. A Codex reset is used right on the panel, a Claude one on claude.ai. For Claude, sign in once in Settings > Services.
-- A tick on every bar shows how much time is left until the reset, so you see whether you spend faster than time passes. It can be turned off in Settings > Panel.
+      <description sparkle:format="plain-text"><![CDATA[- The tick that shows the time left no longer has a grey blot next to it on the rings and the bars.
+- The empty part of the bars is easier to see.
 
 ---
 
-- Оновлення тепер приходять самі: сповіщення, крапка в рядку меню й одна кнопка «Оновити» на панелі.
-- Картки скидання ліміту Codex і Claude: видно, скільки їх, і «Запас» повідомляє про нову. Картку Codex можна застосувати просто з панелі, картку Claude – на claude.ai. Для Claude один раз увійдіть у «Налаштування» → «Сервіси».
-- Риска на кожній смузі показує, скільки часу лишилося до оновлення: одразу видно, чи не витрачаєте ви ліміт швидше, ніж минає час. Вимкнути її можна в «Налаштування» → «Панель».]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.5/Zapas-1.5.dmg" type="application/octet-stream" sparkle:edSignature="r/wbh0L3T7bwYIOWF6La0+lESjcOQTDSX0B5CSkHV9Y4yV1ivumvfAUDdj6tJZKAn60rneHEuwYpgbJlMaTqCQ==" length="4779259"></enclosure>
+- Біля риски часу на кільцях і смугах більше немає сірої плями.
+- Порожню частину смуг тепер краще видно.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.5.1/Zapas-1.5.1.dmg" type="application/octet-stream" sparkle:edSignature="ZOJmmEbaA3jWNVDV+FerPeGMxO8fiBGsJWh/hizhgxFRewlxbRkGKbom07jGrqYJxsq+CFeUzD9vrgd5Ri4LBg==" length="4777245"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: WNIS/ahUSiGvoeSsQgIF0lzeOgZNulU19jxpKDxyADtB5Fexf3YMGaW9zijJ3z4uLJlV2uYUlwXQ8JT0Cz7eBg==
-length: 2519
+edSignature: FkJWS/B7/XZvwD+RfUkiZth7RKtEjOhRyW/QcJLWUuMBi31iHNchaPeWhlUuyhvGVlwZgFtKEevUjUyoy+GhCQ==
+length: 1502
 -->
