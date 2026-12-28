@@ -73,7 +73,7 @@ final class SignInWindow: NSObject, ObservableObject, NSWindowDelegate, WKUIDele
                     continue
                 }
                 WebSessions.signedIn(to: page.site)
-                store.accept(reading, from: page.site.service)
+                store.accept(reading, from: page.site)
                 stage = .done
                 try? await Task.sleep(for: .seconds(1.6))
                 window.close()

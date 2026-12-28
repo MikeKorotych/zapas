@@ -38,6 +38,16 @@ struct SubscriptionsBlock: View {
     let style: BlockStyle
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            limits
+            // Among the bars it stands right under its service.
+            if style == .rings || style == .rows {
+                ForEach(Store.withResets.filter(store.services(in: .subscriptions).contains)) { ResetQuestion(store: store, service: $0) }
+            }
+        }
+    }
+
+    @ViewBuilder private var limits: some View {
         let services = store.services(in: .subscriptions)
         switch style {
         case .rings:
@@ -50,9 +60,12 @@ struct SubscriptionsBlock: View {
         default:
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(services) { service in
-                    VStack(alignment: .leading, spacing: 4) {
-                        ServiceTitle(store: store, service: service)
-                        MeterRows(store: store, service: service)
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ServiceTitle(store: store, service: service)
+                            MeterRows(store: store, service: service)
+                        }
+                        if Store.withResets.contains(service) { ResetQuestion(store: store, service: service) }
                     }
                 }
             }
@@ -68,10 +81,11 @@ private struct RingCell: View {
     var body: some View {
         let meter = store.reading(service)?.headline(at: store.now), trouble = store.trouble(service)
         VStack(spacing: 3) {
-            Ring(remaining: meter?.remaining)
+            Ring(remaining: meter?.remaining, timeLeft: meter.flatMap(store.timeLeft))
                 .frame(width: 58, height: 58)
-                .overlay { Text(meter.map { Format.percentDigits($0.remaining) } ?? "–").font(.title3.weight(.semibold)).monospacedDigit() }
+                .overlay { Text(meter.map { Format.percentDigits($0.remaining) } ?? "–").font(.title3.weight(.semibold)).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: meter?.remaining) }
                 .opacity(store.isStale(service) ? 0.55 : 1)
+                .overlay(alignment: .topTrailing) { if Store.withResets.contains(service) { ResetBadge(store: store, service: service, isShort: true).offset(x: 14, y: -4) } }
                 .padding(.bottom, 4)
             HStack(spacing: 4) {
                 ServiceIcon(service: service, size: 12)
@@ -93,6 +107,7 @@ private struct RingCell: View {
         .contentShape(.rect)
         .help(help)
         .accessibilityElement(children: .ignore)
+        .accessibilityActions { if Store.withResets.contains(service), !store.resetCards(service).isEmpty { Button(t("Скинути ліміт", "Reset the limit")) { store.askReset(service) } } }
         .accessibilityLabel(service.name)
         .accessibilityValue([meter.map { t("лишилося \(Format.percent($0.remaining)), \($0.title)", "\(Format.percent($0.remaining)) left, \($0.title)") } ?? t("немає даних", "no data"), trouble?.text].compactMap { $0 }.joined(separator: ", "))
     }
@@ -108,6 +123,8 @@ private struct RingCell: View {
 
 private struct Ring: View {
     let remaining: Double?
+    /// See `Bar`.
+    var timeLeft: Double?
 
     var body: some View {
         ZStack {
@@ -117,9 +134,21 @@ private struct Ring: View {
                     .stroke(Theme.level(remaining), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
+            if let timeLeft { tick(at: timeLeft, width: 5, height: 14).blendMode(.destinationOut) }
         }
         .padding(3)
+        .compositingGroup()
+        .overlay { if let timeLeft { tick(at: timeLeft, width: 2, height: 10).foregroundStyle(Theme.tick) } }
         .animation(.snappy, value: remaining)
+    }
+}
+
+private extension Ring {
+    /// Stands across the ring, where the arc would end if the limit were spent evenly.
+    func tick(at share: Double, width: CGFloat, height: CGFloat) -> some View {
+        Capsule().frame(width: width, height: height)
+            .frame(maxHeight: .infinity, alignment: .top).padding(.top, 3 - height / 2)
+            .rotationEffect(.degrees(360 * share))
     }
 }
 
@@ -147,6 +176,7 @@ private struct TightestRow: View {
         HStack(spacing: Column.gap) {
             ServiceIcon(service: service).frame(width: Column.icon)
             Text(service.name).fontWeight(.semibold)
+            if Store.withResets.contains(service) { ResetBadge(store: store, service: service, isShort: true) }
         }
         .frame(width: Column.title + Column.icon, alignment: .leading)
     }
@@ -355,7 +385,7 @@ private struct StudioCell: View {
             Group {
                 if let meter {
                     Text(isOver ? "–" : Format.percent(meter.remaining)).font(.title3.weight(.semibold))
-                    Bar(remaining: isOver ? nil : meter.remaining, thickness: 4)
+                    Bar(remaining: isOver ? nil : meter.remaining, timeLeft: store.timeLeft(meter), thickness: 4)
                 } else if let balance {
                     Text(balance.shortSum).font(.title3.weight(.semibold)).minimumScaleFactor(0.8)
                 }
@@ -372,7 +402,7 @@ private struct StudioCell: View {
             }
         }
         .monospacedDigit().lineLimit(1)
-        .help(meter.map(store.resetHelp) ?? balance.map { store.balanceHelp($0, of: service) } ?? "")
+        .help(meter.map(store.meterHelp) ?? balance.map { store.balanceHelp($0, of: service) } ?? "")
         .accessibilityElement(children: .contain)
     }
 }

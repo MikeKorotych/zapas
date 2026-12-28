@@ -47,6 +47,16 @@ final class Notifier: NSObject, ObservableObject {
         center?.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
+    /// A new version is told about once. It is the one message that comes without a choice in the settings, so the permission may not have been asked yet.
+    func deliver(_ release: Release) async {
+        if permission == .notDetermined { await ask() }
+        let content = UNMutableNotificationContent()
+        content.title = t("Вийшов «Запас» \(release.version)", "Zapas \(release.version) is out")
+        content.body = release.news.first ?? t("Натисніть, щоб оновити.", "Click to update.")
+        content.sound = .default
+        try? await center?.add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
+    }
+
     func openSystemSettings() {
         let id = Bundle.main.bundleIdentifier ?? ""
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)")!)

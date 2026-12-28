@@ -1,5 +1,10 @@
 import Foundation
 
+/// How Codex answers to a request to use a saved reset.
+public enum ResetOutcome: String, Sendable {
+    case reset, nothingToReset, noCredit, alreadyRedeemed
+}
+
 /// The services' own command-line tools. They are already signed in, renew their sign-in themselves and never show
 /// it to the app.
 public enum ToolSource {
@@ -42,11 +47,28 @@ public enum ToolSource {
     // MARK: Codex and Grok
 
     private static func codex(_ now: @escaping () -> Date) async throws -> Reading {
-        let tool = try find("codex")
-        return try await ChildProcess.run(nativeCodex(behind: tool) ?? tool, ["app-server"], timeout: 60) { child in
+        try await talkToCodex { try CodexParser.reading(try call($0, 2, "account/rateLimits/read", nil), at: now()) }
+    }
+
+    /// Uses up a saved limit reset and reads the limits again. Without a card Codex takes the next one itself.
+    /// The key stands for one attempt: sent again after a lost answer, it does not take a second card.
+    public static func useCodexReset(_ card: String?, key: String, tool: URL? = nil, now: @escaping () -> Date = Date.init) async throws -> (outcome: ResetOutcome, reading: Reading?) {
+        // The user is waiting, so it does not stand in line behind the other tools.
+        try await talkToCodex(tool, on: DispatchQueue(label: "zapas.reset", qos: .userInitiated)) { child in
+            var request = ["idempotencyKey": key]
+            request["creditId"] = card
+            let answer = try JSON(data: try call(child, 2, "account/rateLimitResetCredit/consume", request))
+            guard let outcome = answer["outcome"].string.flatMap(ResetOutcome.init) else { throw SourceError.unreadable(answer["outcome"].string ?? "–") }
+            return (outcome, try? CodexParser.reading(try call(child, 3, "account/rateLimits/read", nil), at: now()))
+        }
+    }
+
+    private static func talkToCodex<T>(_ tool: URL? = nil, on queue: DispatchQueue = ChildProcess.queue, _ talk: @escaping (ChildProcess) throws -> T) async throws -> T {
+        let tool = try tool ?? find("codex")
+        return try await ChildProcess.run(nativeCodex(behind: tool) ?? tool, ["app-server"], timeout: 60, on: queue) { child in
             _ = try call(child, 1, "initialize", ["clientInfo": ["name": "zapas", "title": "Zapas", "version": "1.0"]])
             try child.send(["method": "initialized"])
-            return try CodexParser.reading(try call(child, 2, "account/rateLimits/read", nil), at: now())
+            return try talk(child)
         }
     }
 

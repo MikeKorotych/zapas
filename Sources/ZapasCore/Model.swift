@@ -68,8 +68,10 @@ public struct Meter: Codable, Equatable, Sendable, Identifiable {
     /// Whether running out of this one stops the whole service. Only these compete for the menu bar.
     public var isHeadline: Bool
     public var detail: String?
+    /// How long the window lasts from one reset to the next. Optional: nil when nobody says, and in the readings saved before it was here.
+    public var length: TimeInterval?
 
-    public init(id: String, title: String, remaining: Double, resetsAt: Date? = nil, isHeadline: Bool, detail: String? = nil) {
+    public init(id: String, title: String, remaining: Double, resetsAt: Date? = nil, isHeadline: Bool, detail: String? = nil, length: TimeInterval? = nil) {
         self.id = id
         self.title = title
         // 1 − 0.85 is a little more than 0.15, and a limit of exactly 15 % would not count as low.
@@ -77,6 +79,7 @@ public struct Meter: Codable, Equatable, Sendable, Identifiable {
         self.resetsAt = resetsAt
         self.isHeadline = isHeadline
         self.detail = detail
+        self.length = length
     }
 
     /// The window has already started over, so the number describes the previous one.
@@ -150,6 +153,24 @@ public struct Balance: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+/// A saved up limit reset: used once, it makes the limits full again.
+public struct ResetCard: Codable, Equatable, Sendable {
+    /// Unknown when the service has told only how many there are.
+    public var id: String?
+    public var expiresAt: Date?
+    /// The one model whose limit it resets. Nil when it resets the main limits.
+    public var model: String?
+    /// Nothing has been spent of what it resets, so using it now would waste it. Nil when the service does not say.
+    public var isIdle: Bool?
+
+    public init(id: String? = nil, expiresAt: Date? = nil, model: String? = nil, isIdle: Bool? = nil) {
+        self.id = id
+        self.expiresAt = expiresAt
+        self.model = model
+        self.isIdle = isIdle
+    }
+}
+
 /// What a service said the last time it answered.
 public struct Reading: Codable, Equatable, Sendable {
     public var takenAt: Date
@@ -158,21 +179,37 @@ public struct Reading: Codable, Equatable, Sendable {
     public var balances: [Balance]
     /// Short facts that fit neither a meter nor a balance.
     public var notes: [String]
-    /// When the saved up limit resets burn, one date for each. Optional, or the readings saved before it was here
-    /// could not be read.
-    public var resetsBurnAt: [Date]?
+    /// The saved up limit resets. Optional: nil when the service has no such thing, and in the readings saved before it was here.
+    public var resetCards: [ResetCard]?
 
-    public init(takenAt: Date, plan: String? = nil, meters: [Meter] = [], balances: [Balance] = [], notes: [String] = [], resetsBurnAt: [Date]? = nil) {
+    public init(takenAt: Date, plan: String? = nil, meters: [Meter] = [], balances: [Balance] = [], notes: [String] = [], resetCards: [ResetCard]? = nil) {
         self.takenAt = takenAt
         self.plan = plan
         self.meters = meters
         self.balances = balances
         self.notes = notes
-        self.resetsBurnAt = resetsBurnAt
+        self.resetCards = resetCards
     }
 
     /// The nearest day a saved up reset burns.
-    public func nextResetToBurn(after now: Date) -> Date? { resetsBurnAt?.filter { $0 > now }.min() }
+    public func nextResetToBurn(after now: Date) -> Date? { resetCards(at: now).compactMap(\.expiresAt).first }
+
+    /// The limit that a card resets.
+    public func meter(for card: ResetCard, at now: Date) -> Meter? {
+        guard let model = card.model else { return headline(at: now) }
+        return meters.first { $0.title == model && !$0.isOver(at: now) }
+    }
+
+    /// Whether there is nothing to reset with this card now. The limit itself is read more often than the cards.
+    public func isIdle(_ card: ResetCard, at now: Date) -> Bool {
+        meter(for: card, at: now).map { $0.remaining >= 0.995 } ?? card.isIdle ?? false
+    }
+
+    /// The resets that can still be used, the one that burns first in front.
+    public func resetCards(at now: Date) -> [ResetCard] {
+        (resetCards ?? []).filter { $0.expiresAt.map { $0 > now } ?? true }
+            .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
+    }
 
     /// The tightest window that can stop the whole service, or nothing when every such window has started over.
     public func headline(at now: Date) -> Meter? {

@@ -31,7 +31,24 @@ extension Store {
     }
 
     func resetHelp(_ meter: Meter) -> String {
-        [meter.detail.map { t("Лишилося \($0)", "\($0) left") }, meter.resetsAt.map { t("Оновиться \(Format.moment($0, now: now))", "Resets \(Format.moment($0, now: now))") }].compactMap { $0 }.joined(separator: ". ")
+        [meter.detail.map { t("Лишилося \($0)", "\($0) left") }, meter.resetsAt.map { t("Оновиться \(Format.moment($0, now: now))", "Resets \(Format.moment($0, now: now))") }, tempo(meter)].compactMap { $0 }.joined(separator: ". ")
+    }
+
+    /// Where the tick stands. Nil when it is switched off.
+    func timeLeft(_ meter: Meter) -> Double? { arrangement.showsTime ? meter.timeLeft(at: now) : nil }
+
+    /// The same with an explanation of the tick on the bar.
+    func meterHelp(_ meter: Meter) -> String {
+        guard let left = timeLeft(meter) else { return resetHelp(meter) }
+        return resetHelp(meter) + "\n" + t("Риска: до оновлення лишилося \(Format.percent(left)) часу", "The tick: \(Format.percent(left)) of the time is left until the reset")
+    }
+
+    private func tempo(_ meter: Meter) -> String? {
+        switch meter.forecast(at: now) {
+        case .runsOut(let date): t("З таким темпом закінчиться \(Format.moment(date, now: now))", "At this pace it runs out \(Format.moment(date, now: now))")
+        case .lasts: t("З таким темпом вистачить до оновлення", "At this pace it lasts until the reset")
+        case nil: nil
+        }
     }
 
     // MARK: Sums

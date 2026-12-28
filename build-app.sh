@@ -12,6 +12,12 @@ app="build/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$products/Zapas" "$app/Contents/MacOS/Zapas"
+# Sparkle installs the updates. Its services for sandboxed apps are not needed here.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$products/Sparkle.framework" "$sparkle"
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/Zapas"
 cp -R Resources/icons "$app/Contents/Resources/icons"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp NOTICE "$app/Contents/Resources/NOTICE"
@@ -32,13 +38,19 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Zapas</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4.1</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>1.5</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>LSHasLocalizedDisplayName</key><true/>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>SUFeedURL</key><string>https://github.com/MikeKorotych/zapas/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>d2bJ2ywC46zbBW0OXlBXaZVmezScIViOMEzckPeySGk=</string>
+<key>SUEnableAutomaticChecks</key><false/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 PLIST
@@ -46,7 +58,9 @@ PLIST
 certificate() { security find-identity -v -p codesigning | grep "$1" | head -1 | sed -E 's/.*"([^"]+)".*/\1/' || true; }
 identity="${SIGN_IDENTITY:-$(certificate 'Developer ID Application')}"
 identity="${identity:-$(certificate 'Apple Development')}"
-codesign --force --options runtime "${TIMESTAMP:---timestamp=none}" --sign "${identity:--}" "$app"
+for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
+  codesign --force --options runtime "${TIMESTAMP:---timestamp=none}" --sign "${identity:--}" "$part"
+done
 if [ "${1:-}" = "--only-build" ]; then exit 0; fi
 installed="$HOME/Applications/$name.app"
 mkdir -p "$HOME/Applications"

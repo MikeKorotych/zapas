@@ -22,9 +22,11 @@ public enum ElevenLabsParser {
         guard let used = body["character_count"].number, let limit = body["character_limit"].number, limit > 0 else {
             throw SourceError.unreadable(t("у відповіді ElevenLabs немає кредитів", "no credits in the answer of ElevenLabs"))
         }
-        let left = max(0, limit - used)
-        let meter = Meter(id: "credits", title: t("Кредити", "Credits"), remaining: left / limit, resetsAt: body["next_character_count_reset_unix"].unixDate,
-                          isHeadline: true, detail: t("\(Format.count(left)) з \(Format.count(limit))", "\(Format.count(left)) of \(Format.count(limit))"))
+        let left = max(0, limit - used), resetsAt = body["next_character_count_reset_unix"].unixDate
+        // The credits come once a month.
+        let start = resetsAt.flatMap { Calendar(identifier: .gregorian).date(byAdding: .month, value: -1, to: $0) }
+        let meter = Meter(id: "credits", title: t("Кредити", "Credits"), remaining: left / limit, resetsAt: resetsAt,
+                          isHeadline: true, detail: t("\(Format.count(left)) з \(Format.count(limit))", "\(Format.count(left)) of \(Format.count(limit))"), length: start.flatMap { resetsAt?.timeIntervalSince($0) })
         return Reading(takenAt: now, plan: body["tier"].string?.replacingOccurrences(of: "_", with: " ").capitalized, meters: [meter])
     }
 }

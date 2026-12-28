@@ -120,6 +120,8 @@ public struct Arrangement: Equatable, Sendable {
     /// Always every block exactly once, in the order of the panel.
     public private(set) var items: [Item]
     public var barStyle: BarStyle
+    /// The tick on the bars and rings: how much time is left until the reset.
+    public var showsTime: Bool
     /// Services that are switched off.
     public private(set) var off: Set<ServiceID>
     /// Services that are watched but not wanted in the menu bar.
@@ -130,7 +132,7 @@ public struct Arrangement: Equatable, Sendable {
     public private(set) var barChoices: [ServiceID: BarChoice]
 
     public init(items: [Item] = [], barStyle: BarStyle = .oneRow, off: Set<ServiceID> = [], offInBar: Set<ServiceID> = [],
-                order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:]) {
+                order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:], showsTime: Bool = true) {
         var known: [Item] = []
         for item in items where !known.contains(where: { $0.block == item.block }) { known.append(item) }
         // A block that a saved arrangement has never heard of goes to its usual place among the others.
@@ -139,6 +141,7 @@ public struct Arrangement: Equatable, Sendable {
         }
         self.items = known
         self.barStyle = barStyle
+        self.showsTime = showsTime
         self.off = off
         self.offInBar = offInBar
         var places: [ServiceID] = []
@@ -167,11 +170,11 @@ public struct Arrangement: Equatable, Sendable {
     public subscript(block: Block) -> Item { items.first { $0.block == block }! }
 
     /// Whether the panel looks the way it does at first.
-    public var isPanelUntouched: Bool { items == Arrangement().items }
+    public var isPanelUntouched: Bool { items == Arrangement().items && showsTime }
 
     // MARK: Changing
 
-    public mutating func resetPanel() { items = Arrangement().items }
+    public mutating func resetPanel() { (items, showsTime) = (Arrangement().items, true) }
 
     public mutating func setShown(_ block: Block, _ isShown: Bool) { change(block) { $0.isShown = isShown } }
 
@@ -211,7 +214,7 @@ public struct Arrangement: Equatable, Sendable {
 
 /// Saved by name. A name from another version of the app is skipped on its own and does not take the rest with it.
 extension Arrangement: Codable {
-    private enum Key: String, CodingKey { case items, barStyle, off, offInBar, order, barChoices }
+    private enum Key: String, CodingKey { case items, barStyle, off, offInBar, order, barChoices, showsTime }
 
     private struct Loose: Decodable { var block: String?, isShown: Bool?, style: String? }
     private struct LooseChoice: Decodable { var limits: Set<String>?, lowest: Bool?, reset: Bool?, credits: Bool? }
@@ -230,13 +233,15 @@ extension Arrangement: Codable {
             barChoices: choices.reduce(into: [:]) { known, saved in
                 guard let service = ServiceID(rawValue: saved.key) else { return }
                 known[service] = BarChoice(limits: saved.value.limits ?? [], lowest: saved.value.lowest ?? false, reset: saved.value.reset ?? false, credits: saved.value.credits ?? false)
-            })
+            },
+            showsTime: (try? saved.decode(Bool.self, forKey: .showsTime)) ?? true)
     }
 
     public func encode(to encoder: Encoder) throws {
         var saved = encoder.container(keyedBy: Key.self)
         try saved.encode(items, forKey: .items)
         try saved.encode(barStyle, forKey: .barStyle)
+        try saved.encode(showsTime, forKey: .showsTime)
         try saved.encode(off.map(\.rawValue).sorted(), forKey: .off)
         try saved.encode(offInBar.map(\.rawValue).sorted(), forKey: .offInBar)
         try saved.encode(order.map(\.rawValue), forKey: .order)

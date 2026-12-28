@@ -58,17 +58,18 @@ struct GeneralSettings: View {
                     Text(t("П’ятигодинний ліміт знову повний", "A five-hour limit is full again"))
                     Text(t("Лише коли перед тим лишалося \(Format.percent(NoticeSettings.inTheWay)) або менше.", "Only when \(Format.percent(NoticeSettings.inTheWay)) or less was left before."))
                 }
+                Toggle(t("Дали картку скидання ліміту", "You got a limit reset"), isOn: $store.notices.cards)
             } header: { Text(t("Сповіщення", "Notifications")) } footer: {
                 if store.refreshRate == .onlyOpened, !store.notices.isSilent {
                     Text(t("У фоні нічого не оновлюється, тож сповіщення спираються на числа, які були, коли ви востаннє відкривали панель.", "Nothing is updated in the background, so notifications rely on the numbers from the last time you opened the panel."))
                 }
             }
             Section {
-                LabeledContent(t("Версія", "Version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                UpdateSettings(updater: store.updater)
                 LabeledContent(t("Код", "Code")) { Link("github.com/MikeKorotych/zapas", destination: Project.url) }
             }
         }
         .formStyle(.grouped).toggleStyle(.checkbox)
-        .frame(width: 560, height: 612)
+        .frame(width: 560, height: 700)
     }
 }

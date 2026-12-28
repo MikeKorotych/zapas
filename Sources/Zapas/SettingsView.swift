@@ -64,6 +64,12 @@ private struct PanelSettings: View {
                 """))
             }
             Section {
+                Toggle(isOn: $store.arrangement.showsTime) {
+                    Text(t("Риска часу на смугах", "Time tick on the bars"))
+                    Text(t("Скільки часу лишилося до оновлення. Смуга коротша за риску: ліміт іде швидше, ніж час.", "How much time is left until the reset. A bar shorter than the tick: the limit goes faster than time."))
+                }
+            }
+            Section {
                 HStack {
                     Text(t("Вигляд блока можна змінити й на самій панелі: клацніть його правою кнопкою.", "You can also change the look of a block on the panel itself: right-click it.")).font(.caption).foregroundStyle(.secondary)
                     Spacer()

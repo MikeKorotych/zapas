@@ -25,9 +25,16 @@ public struct Snapshot: Codable, Equatable, Sendable {
         set { records[service.rawValue] = newValue }
     }
 
+    /// The saved up resets of Claude come from its website, apart from the limits, and need a sign-in of their own.
+    public var claudeResets: ServiceRecord {
+        get { records["claudeResets"] ?? ServiceRecord() }
+        set { records["claudeResets"] = newValue }
+    }
+
     /// Everything that is known about a service at this moment, live or typed in, without what has burned meanwhile.
     public func reading(_ service: ServiceID, at now: Date) -> Reading? {
         var live = self[service].reading
+        if service == .claude, let cards = claudeResets.reading?.resetCards { live?.resetCards = cards }
         if let reading = live { live?.balances = reading.balances.map { $0.settled(readAt: reading.takenAt, now: now) } }
         let typed = manual.filter { $0.service == service }
         guard !typed.isEmpty else { return live }

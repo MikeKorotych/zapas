@@ -40,6 +40,7 @@ struct ServiceTitle: View {
             if let plan = reading?.plan { Text(plan).font(.callout).foregroundStyle(Theme.quiet) }
             if let note = reading?.notes.first { Text(note).font(.caption).foregroundStyle(Theme.quiet) }
             Spacer()
+            if Store.withResets.contains(service) { ResetBadge(store: store, service: service) }
             if let trouble = store.trouble(service) {
                 Text(trouble.text).font(.caption).foregroundStyle(trouble.isWaiting ? Theme.quiet : Theme.warning).help(trouble.help)
             }
@@ -79,7 +80,7 @@ struct MeterRow<Title: View>: View {
         HStack(spacing: Column.gap) {
             Group {
                 title
-                Bar(remaining: isOver ? nil : meter.remaining)
+                Bar(remaining: isOver ? nil : meter.remaining, timeLeft: store.timeLeft(meter))
                 Text(isOver ? "–" : Format.percent(meter.remaining)).fontWeight(isBold ? .semibold : .regular)
                     .frame(width: Column.percent, alignment: .trailing)
             }
@@ -88,7 +89,7 @@ struct MeterRow<Title: View>: View {
                 .opacity(warning == nil ? strength : 1).frame(width: Column.reset, alignment: .trailing)
         }
         .font(.callout).monospacedDigit().lineLimit(1)
-        .help([store.resetHelp(meter), warning == nil ? nil : store.trouble(service)?.help].compactMap { $0 }.joined(separator: "\n"))
+        .help([store.meterHelp(meter), warning == nil ? nil : store.trouble(service)?.help].compactMap { $0 }.joined(separator: "\n"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(service.name), \(meter.title)")
         .accessibilityValue(isOver ? t("оновився, чекаю нових даних", "reset, waiting for new numbers") : t("лишилося \(Format.percent(meter.remaining)), \(store.resetHelp(meter))", "\(Format.percent(meter.remaining)) left, \(store.resetHelp(meter))"))
@@ -98,6 +99,8 @@ struct MeterRow<Title: View>: View {
 struct Bar: View {
     /// Nil when nobody knows.
     let remaining: Double?
+    /// The share of time left until the reset, marked with a tick. A bar that reaches further is spent slower than time passes.
+    var timeLeft: Double?
     var thickness: CGFloat = 6
 
     var body: some View {
@@ -107,11 +110,19 @@ struct Bar: View {
                 if let remaining, remaining > 0 {
                     Capsule().fill(Theme.level(remaining)).frame(width: max(thickness, space.size.width * remaining))
                 }
+                // A gap on both sides, so that the tick is seen on any colour.
+                if let timeLeft { Rectangle().frame(width: 6).offset(x: place(timeLeft, in: space) - 3).blendMode(.destinationOut) }
+            }
+            .compositingGroup()
+            .overlay(alignment: .leading) {
+                if let timeLeft { Capsule().fill(Theme.tick).frame(width: 2, height: thickness + 6).offset(x: place(timeLeft, in: space) - 1) }
             }
         }
         .frame(height: thickness)
         .animation(.snappy, value: remaining)
     }
+
+    private func place(_ share: Double, in space: GeometryProxy) -> CGFloat { min(space.size.width - 1, max(1, space.size.width * share)) }
 }
 
 /// One sum of money or credits and the day it burns.

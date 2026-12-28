@@ -8,7 +8,7 @@ struct ZapasApp: App {
         MenuBarExtra {
             PanelView(store: store).id(store.language)
         } label: {
-            MenuBarLabel(store: store)
+            MenuBarLabel(store: store, updater: store.updater)
         }
         .menuBarExtraStyle(.window)
 
@@ -31,11 +31,12 @@ struct ZapasApp: App {
 
 private struct MenuBarLabel: View {
     @ObservedObject var store: Store
+    @ObservedObject var updater: Updater
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let image = StatusImage.make(StatusImage.items(store), style: store.arrangement.barStyle)
+        let image = StatusImage.make(StatusImage.items(store), style: store.arrangement.barStyle, hasNews: updater.isOffered)
         Image(nsImage: image)
             .accessibilityLabel(image.accessibilityDescription ?? t("Запас", "Zapas"))
             .onAppear {

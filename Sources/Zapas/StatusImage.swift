@@ -32,6 +32,22 @@ enum StatusImage {
         store.arrangement.inBar.map { Item(service: $0, values: store.barValues($0), isStale: store.isStale($0)) }
     }
 
+    /// With a new version to install, a dot stands after the numbers.
+    static func make(_ items: [Item], style: BarStyle, hasNews: Bool) -> NSImage {
+        let image = make(items, style: style)
+        guard hasNews else { return image }
+        let dot: CGFloat = 5, size = image.size
+        let marked = NSImage(size: NSSize(width: size.width + 4 + dot, height: size.height), flipped: false) { _ in
+            image.draw(in: NSRect(origin: .zero, size: size))
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: size.width + 4, y: size.height - dot - 1, width: dot, height: dot)).fill()
+            return true
+        }
+        marked.isTemplate = true
+        marked.accessibilityDescription = [image.accessibilityDescription, t("є нова версія", "a new version is out")].compactMap { $0 }.joined(separator: "; ")
+        return marked
+    }
+
     static func make(_ items: [Item], style: BarStyle) -> NSImage {
         if let ready = ready[style], ready.items == items { return ready.image }
         // With no service in the bar the app still has to be found there.

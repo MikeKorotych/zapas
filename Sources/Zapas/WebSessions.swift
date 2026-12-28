@@ -35,7 +35,11 @@ enum WebSessions {
             return store.removeData(ofTypes: everything, modifiedSince: .distantPast) {}
         }
         store.fetchDataRecords(ofTypes: everything) { records in
-            store.removeData(ofTypes: everything, for: records.filter { site.leaves($0.displayName) }) {}
+            // Claude and Claude Platform are two sign-ins of one company: the other one stays.
+            let kept = others.compactMap { $0.page.host() }
+            store.removeData(ofTypes: everything, for: records.filter { record in
+                site.leaves(record.displayName) && !kept.contains { $0 == record.displayName || $0.hasSuffix(".\(record.displayName)") }
+            }) {}
         }
     }
 }

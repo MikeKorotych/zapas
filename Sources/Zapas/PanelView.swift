@@ -4,19 +4,23 @@ import ZapasCore
 /// Everything at one glance, always as what is *left*.
 struct PanelView: View {
     @ObservedObject var store: Store
-    @State private var height: CGFloat = 700
 
     var body: some View {
         ScrollView {
             PanelContent(store: store)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
         // With a mouse connected the bar is always there and takes its width from every row.
         .scrollIndicators(.never)
-        // As tall as its content, but never past the edge of the smallest screen.
-        .frame(width: PanelContent.width, height: min(height, (NSScreen.screens.map(\.visibleFrame.height).min() ?? 800) - 12))
-        .onAppear { store.refresh(.opened) }
+        // As tall as its content, but never past the edge of the smallest screen. The height is not measured from inside:
+        // a scroll view tells the final one at once, and the window would jump instead of growing with the content.
+        .frame(maxHeight: (NSScreen.screens.map(\.visibleFrame.height).min() ?? 800) - 12)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: PanelContent.width)
+        .onAppear {
+            store.refresh(.opened)
+            store.updater.lookIfDue()
+        }
     }
 }
 
@@ -28,13 +32,19 @@ struct PanelContent: View {
 
     var body: some View {
         let blocks = store.blocks
-        VStack(alignment: .leading, spacing: 12) {
+        // No spacing here: what unfolds brings its own, and it has to fold together with it.
+        VStack(alignment: .leading, spacing: 0) {
             PanelHeader(store: store)
-            ForEach(blocks) { item in
-                if isLineNeeded(above: item, in: blocks) { Divider() }
-                BlockView(store: store, item: item)
+            UpdateCard(updater: store.updater)
+            ForEach(store.arrangement.items.filter(\.isShown)) { item in
+                if item.block == .attention {
+                    Unfold(blocks.contains(item) ? store.attention : nil, gap: 12) { BlockView(store: store, item: item, attention: $0) }
+                } else if blocks.contains(item) {
+                    if isLineNeeded(above: item, in: blocks) { Divider().padding(.top, 12) }
+                    BlockView(store: store, item: item).padding(.top, 12)
+                }
             }
-            if blocks.isEmpty { NothingToShow(store: store) }
+            if blocks.isEmpty { NothingToShow(store: store).padding(.top, 12) }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(width: Self.width)
@@ -105,12 +115,14 @@ private struct RefreshLabel: LabelStyle {
 private struct BlockView: View {
     @ObservedObject var store: Store
     let item: Arrangement.Item
+    /// Given and not read from the store: the last warnings stay on the block while it folds back.
+    var attention: [Attention] = []
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Group {
             switch item.block {
-            case .attention: AttentionBlock(items: store.attention, isShort: item.style == .line)
+            case .attention: AttentionBlock(items: attention, isShort: item.style == .line)
             case .subscriptions: SubscriptionsBlock(store: store, style: item.style)
             case .credits: CreditsBlock(store: store, style: item.style)
             case .studios: StudiosBlock(store: store, style: item.style)

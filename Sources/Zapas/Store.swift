@@ -51,21 +51,32 @@ final class Store: ObservableObject {
         }
     }
     @Published var settingsTab = SettingsTab.panel
-    let notifier = Notifier()
+    /// The use of a saved limit reset, from the question to the result.
+    @Published private(set) var reset: ResetCase?
+    let notifier: Notifier
+    let updater: Updater
 
     /// Made-up numbers and no requests: how the views are checked by screenshot.
     private let isDemo = CommandLine.arguments.contains("--demo")
     private let network = NWPathMonitor()
     private var clock: Timer?
+    private var isReadingClaudeResets = false
+    /// The user went to use a reset of Claude on its website, so the old number is probably wrong.
+    private var leftForClaudeAt: Date?
     /// What has been told already.
     private var told: [Notice] { didSet { Self.save(told, Self.toldKey) } }
 
     init() {
+        notifier = Notifier()
+        updater = Updater(notifier: notifier)
         snapshot = isDemo ? .demo : Storage.load().relabelled()
         arrangement = Self.savedArrangement()
         refreshRate = Self.saved(Self.refreshRateKey) ?? .usual
         notices = Self.saved(Self.noticesKey) ?? NoticeSettings()
         told = Self.saved(Self.toldKey) ?? []
+        if let flag = CommandLine.arguments.firstIndex(of: "--ask-reset") {
+            askReset(CommandLine.arguments.dropFirst(flag + 1).first == "claude" ? .claude : .codex)
+        }
         guard !isDemo else { return }
         let clock = Timer(timeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh(.background) } }
         clock.tolerance = 10
@@ -141,7 +152,7 @@ final class Store: ObservableObject {
 
     /// `--arrangement '{…}'` shows another one without saving it: how every look is checked by screenshot.
     private static let isTrial = CommandLine.arguments.contains("--demo") || CommandLine.arguments.contains("--arrangement")
-    private static let arrangementKey = "arrangement", refreshRateKey = "refreshRate", noticesKey = "notices", toldKey = "told"
+    private static let arrangementKey = "arrangement", refreshRateKey = "refreshRate", noticesKey = "notices", toldKey = "told", resetAttemptKey = "resetAttempt"
 
     private static func savedArrangement() -> Arrangement {
         guard let flag = CommandLine.arguments.firstIndex(of: "--arrangement") else { return saved(arrangementKey) ?? Arrangement() }
@@ -173,6 +184,40 @@ final class Store: ObservableObject {
             refreshing.insert(service)
             Task { await ask(service) }
         }
+        refreshClaudeResets(trigger)
+    }
+
+    /// A page of its own with the pace of the other websites.
+    private func refreshClaudeResets(_ trigger: Trigger) {
+        let record = snapshot.claudeResets
+        guard arrangement.isOn(.claude), record.isConnected, !record.needsSignIn || trigger == .byHand, !isReadingClaudeResets else { return }
+        let isBack = trigger == .opened && leftForClaudeAt.map { now.timeIntervalSince($0) < 3600 } ?? false
+        guard record.attempts.isDue(at: now, pace: refreshRate.pace(ServiceID.claudeAPI.pace), trigger: isBack ? .byHand : trigger) else { return }
+        isReadingClaudeResets = true
+        Task {
+            defer { isReadingClaudeResets = false }
+            do {
+                let site = WebSite.of(.claude)
+                accept(try await WebReader.shared.read(site), from: site)
+            } catch {
+                refuse(error as? SourceError ?? .failed(t("Не вдалося оновити", "Could not update")), in: \.claudeResets)
+            }
+        }
+    }
+
+    /// What a website has said. Claude's own one knows only about the resets.
+    func accept(_ reading: Reading, from site: WebSite) {
+        guard site.service == .claude else { return accept(reading, from: site.service) }
+        let old = self.reading(.claude)
+        snapshot.claudeResets.reading = reading
+        snapshot.claudeResets.attempts.succeeded(at: Date())
+        snapshot.claudeResets.problem = nil
+        snapshot.claudeResets.needsSignIn = false
+        snapshot.claudeResets.isConnected = true
+        now = Date()
+        save()
+        let news = old.flatMap { old in self.reading(.claude).flatMap { Notice.granted(from: old, to: $0, of: .claude, settings: notices, at: now) } }
+        tell([news].compactMap { $0 })
     }
 
     private func isWorthAsking(_ service: ServiceID, _ trigger: Trigger) -> Bool {
@@ -192,9 +237,12 @@ final class Store: ObservableObject {
         }
     }
 
-    func accept(_ reading: Reading, from service: ServiceID) {
+    /// What the user has just done here is no news.
+    func accept(_ reading: Reading, from service: ServiceID, isNews: Bool = true) {
         // The old answer is the last to know that a limit was used up.
-        tell(snapshot[service].reading.map { Notice.early(from: $0, to: reading, of: service, settings: notices, at: Date()) } ?? [])
+        if isNews, let old = snapshot[service].reading {
+            tell(Notice.early(from: old, to: reading, of: service, settings: notices, at: Date()) + [Notice.granted(from: old, to: reading, of: service, settings: notices, at: Date())].compactMap { $0 })
+        }
         let isFirst = !snapshot[service].isConnected
         snapshot[service].reading = reading
         snapshot[service].attempts.succeeded(at: Date())
@@ -209,20 +257,92 @@ final class Store: ObservableObject {
 
     /// Tells what has not been told yet. Without the permission nothing is lost: it is told when the permission comes.
     private func tell(_ more: [Notice] = []) {
-        guard !Self.isTrial, !notices.isSilent, notifier.permission == .authorized else { return }
+        guard !Self.isTrial, !notices.isSilent else { return }
+        // The cards are told about without a choice in the settings, so the permission may not have been asked yet.
+        if notifier.permission == .notDetermined, more.contains(where: { $0.kind == .granted }) {
+            Task {
+                await notifier.ask()
+                if notifier.permission != .notDetermined { tell(more) }
+            }
+        }
+        guard notifier.permission == .authorized else { return }
         let news = (more + Notice.due(snapshot, of: arrangement, settings: notices, at: Date())).filter { notice in !told.contains(where: notice.isSame) }
         guard !news.isEmpty else { return }
         news.forEach(notifier.deliver)
         told = told.filter { $0.date.timeIntervalSinceNow > -30 * 86_400 } + news
     }
 
-    private func refuse(_ error: SourceError, from service: ServiceID) {
+    // MARK: Limit resets
+
+    /// Codex and Claude hand them out.
+    static let withResets: [ServiceID] = [.codex, .claude]
+
+    /// First the one to use: something to reset, then the nearest date.
+    func resetCards(_ service: ServiceID) -> [ResetCard] {
+        guard let reading = reading(service) else { return [] }
+        let cards = reading.resetCards(at: now)
+        return cards.filter { !reading.isIdle($0, at: now) } + cards.filter { reading.isIdle($0, at: now) }
+    }
+
+    /// There is nothing to reset now, whichever card is taken.
+    func isIdle(_ service: ServiceID) -> Bool {
+        guard let reading = reading(service) else { return true }
+        return resetCards(service).allSatisfy { reading.isIdle($0, at: now) }
+    }
+
+    /// A second click on the badge takes the question back.
+    func askReset(_ service: ServiceID) {
+        if reset == ResetCase(service: service, stage: .asking) { return closeReset() }
+        if !resetCards(service).isEmpty, reset?.stage != .working { reset = ResetCase(service: service, stage: .asking) }
+    }
+
+    func closeReset() { if reset?.stage != .working { reset = nil } }
+
+    /// Claude has no way for other programs to use a reset, so its own page does it, with its own question.
+    func openClaudeResets() {
+        closeReset()
+        leftForClaudeAt = Date()
+        if !isDemo { NSWorkspace.shared.open(WebSite.of(.claude).page) }
+    }
+
+    func useCodexReset() {
+        let resetCards = resetCards(.codex)
+        guard let card = resetCards.first, reset?.stage != .working else { return }
+        reset = ResetCase(service: .codex, stage: .working)
+        guard !isDemo else {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                snapshot[.codex].reading?.resetCards?.removeFirst()
+                snapshot[.codex].reading?.meters[0].remaining = 1
+                reset = ResetCase(service: .codex, stage: .done(ResetStage.words(for: .reset)))
+            }
+            return
+        }
+        // An attempt whose answer was lost goes on with its own card and key, even after a new start.
+        let lost: ResetAttempt? = Self.saved(Self.resetAttemptKey)
+        let attempt = lost.flatMap { lost in resetCards.contains { $0.id == lost.card } ? lost : nil } ?? ResetAttempt(card: card.id, key: UUID().uuidString)
+        Self.save(attempt, Self.resetAttemptKey)
+        Task {
+            do {
+                let (outcome, reading) = try await ToolSource.useCodexReset(attempt.card, key: attempt.key)
+                UserDefaults.standard.removeObject(forKey: Self.resetAttemptKey)
+                if let reading { accept(reading, from: .codex, isNews: false) }
+                reset = ResetCase(service: .codex, stage: .done(ResetStage.words(for: outcome)))
+            } catch {
+                reset = ResetCase(service: .codex, stage: .failed((error as? SourceError)?.message ?? error.localizedDescription))
+            }
+        }
+    }
+
+    private func refuse(_ error: SourceError, from service: ServiceID) { refuse(error, in: \.[service]) }
+
+    private func refuse(_ error: SourceError, in record: WritableKeyPath<Snapshot, ServiceRecord>) {
         guard error != .notConnected else { return }
         var wait: Date?
         if case .rateLimited(let until) = error { wait = until ?? Date().addingTimeInterval(15 * 60) }
-        if case .signedOut = error { snapshot[service].needsSignIn = true }
-        snapshot[service].attempts.failed(at: Date(), notBefore: wait)
-        snapshot[service].problem = error.message
+        if case .signedOut = error { snapshot[keyPath: record].needsSignIn = true }
+        snapshot[keyPath: record].attempts.failed(at: Date(), notBefore: wait)
+        snapshot[keyPath: record].problem = error.message
         now = Date()
         save()
     }
@@ -234,6 +354,7 @@ final class Store: ObservableObject {
         for service in ServiceID.allCases where snapshot[service].attempts.failures > 0 && snapshot[service].attempts.notBefore == nil {
             snapshot[service].attempts = Attempts()
         }
+        if snapshot.claudeResets.attempts.failures > 0 { snapshot.claudeResets.attempts = Attempts() }
         refresh(.background)
     }
 
@@ -255,12 +376,23 @@ final class Store: ObservableObject {
     /// Forgets the key or the website's sign-in together with the numbers.
     func disconnect(_ service: ServiceID) {
         if !isDemo, service.connection == .key { Keychain.delete(service.rawValue) }
-        if !isDemo, service.connection == .web {
-            let others = ServiceID.allCases.filter { $0 != service && $0.connection == .web && isConnected($0) }
-            WebSessions.forget(WebSite.of(service), keeping: others.map(WebSite.of))
-        }
+        if service.connection == .web { forgetSignIn(service) }
         snapshot[service] = ServiceRecord()
         save()
+    }
+
+    func disconnectClaudeResets() {
+        forgetSignIn(.claude)
+        if reset?.service == .claude { reset = nil }
+        snapshot.claudeResets = ServiceRecord()
+        save()
+    }
+
+    private func forgetSignIn(_ service: ServiceID) {
+        guard !isDemo else { return }
+        var others = ServiceID.allCases.filter { $0.connection == .web && isConnected($0) }
+        if snapshot.claudeResets.isConnected { others.append(.claude) }
+        WebSessions.forget(WebSite.of(service), keeping: others.filter { $0 != service }.map(WebSite.of))
     }
 
     func setManual(_ balances: [ManualBalance]) {

@@ -17,12 +17,79 @@ enum Theme {
     static let warning = adaptive(rgb(0.60, 0.35, 0.02), rgb(0.96, 0.73, 0.32))
     /// Small text next to the numbers. The system's secondary colour has a contrast of only 3:1 on glass.
     static let quiet = adaptive(NSColor(white: 0, alpha: 0.70), NSColor(white: 1, alpha: 0.68))
+    /// Where a limit would be if it were spent evenly.
+    static let tick = adaptive(NSColor(white: 0, alpha: 0.62), NSColor(white: 1, alpha: 0.85))
     /// The plate under the warnings: plain grey. Glass there took on the colours of the desktop.
     static let plate = adaptive(NSColor(white: 0, alpha: 0.06), NSColor(white: 1, alpha: 0.09))
+
+    /// The one main button on a card: white text has to be readable on it.
+    static let action = Color(nsColor: rgb(0.11, 0.52, 0.42))
+
+    /// How things on the panel unfold and fold back.
+    static let unfolding = Animation.spring(duration: 0.42, bounce: 0)
 
     static func level(_ remaining: Double) -> Color {
         remaining <= 0.15 ? little : (remaining <= 0.4 ? some : plenty)
     }
+}
+
+/// Something that comes and goes on the panel: it unfolds from under what is above it, and the window grows with it.
+///
+/// SwiftUI gives the window the final height at once and only then moves the content, which looks like a jump. Here the height
+/// itself is what moves.
+struct Unfold<Item: Equatable, Content: View>: View {
+    private let item: Item?
+    private let gap: CGFloat
+    private let content: (Item) -> Content
+    /// Stays while the content folds back, when there is no item any more.
+    @State private var last: Item?
+    @State private var isOpen: Bool
+    /// Nothing until it is measured: what is there from the start does not move.
+    @State private var height: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+
+    /// `gap` is the space above the content. It folds too, so the stack around must have no spacing of its own.
+    init(_ item: Item?, gap: CGFloat, @ViewBuilder content: @escaping (Item) -> Content) {
+        self.item = item
+        self.gap = gap
+        self.content = content
+        _last = State(initialValue: item)
+        _isOpen = State(initialValue: item != nil)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let shown = item ?? last {
+                content(shown)
+                    .padding(.top, gap)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                        if height == nil { height = new } else { withAnimation(motion) { height = new } }
+                    }
+                    // The same curve inside as for the height, so that the edge of a plate goes together with the window.
+                    .animation(motion, value: shown)
+                    .scaleEffect(isOpen || isCalm ? 1 : 0.96, anchor: .top)
+                    .opacity(isOpen ? 1 : 0)
+            }
+        }
+        .frame(height: isOpen ? height : 0, alignment: .top)
+        // Cut only at the bottom: the plates are a little wider than the column.
+        .mask { Rectangle().padding(.horizontal, -20) }
+        .onChange(of: item) { old, new in
+            if let new {
+                last = new
+                guard !isOpen else { return }
+                if old == nil, height == nil { height = 0 }
+                withAnimation(motion) { isOpen = true }
+            } else {
+                withAnimation(motion, completionCriteria: .logicallyComplete) { isOpen = false } completion: {
+                    if !isOpen { (last, height) = (nil, nil) }
+                }
+            }
+        }
+    }
+
+    private var motion: Animation? { isCalm ? .easeInOut(duration: 0.15) : Theme.unfolding }
 }
 
 extension ServiceID {
@@ -52,6 +119,7 @@ struct ServiceIcon: View {
 /// The code is open, and a star helps others find it.
 enum Project {
     static let url = URL(string: "https://github.com/MikeKorotych/zapas")!
+    static let releases = URL(string: "https://github.com/MikeKorotych/zapas/releases/latest")!
 
     @MainActor static let mark: NSImage = {
         let image = Bundle.main.url(forResource: "github", withExtension: "svg", subdirectory: "icons").flatMap(NSImage.init(contentsOf:))

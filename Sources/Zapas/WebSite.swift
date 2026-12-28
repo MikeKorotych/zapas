@@ -26,13 +26,43 @@ struct WebSite: Sendable {
         case .openAI: openAI
         case .googleCloud: google
         case .miniMax: miniMax
-        default: claude
+        case .claude: claude
+        default: claudePlatform
         }
     }
 
+    // MARK: Claude
+
+    /// The usage page of the subscription: the only place that knows about the saved up resets. The limits themselves come
+    /// from Claude Code. A sign-in at Claude Platform does not work here: it is refused with 403.
+    private static let claude = WebSite(
+        service: .claude, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A05")!,
+        page: URL(string: "https://claude.ai/settings/usage")!, domains: ["claude.ai", "claude.com", "anthropic.com"],
+        collect: """
+        if (location.origin !== 'https://claude.ai') return null;
+        const get = async path => {
+          const answer = await fetch(path, {headers: {accept: 'application/json'}});
+          // A check for robots answers 403 too, but with a page. It passes by itself or waits for the user in the window.
+          const isAnswer = (answer.headers.get('content-type') || '').includes('json');
+          if (isAnswer && (answer.status === 401 || answer.status === 403)) return {denied: true};
+          return answer.ok && isAnswer ? {body: await answer.json()} : {};
+        };
+        const list = await get('/api/organizations');
+        if (list.denied) return JSON.stringify({signedOut: true});
+        if (!Array.isArray(list.body)) return null;
+        const accounts = [];
+        const subscriptions = list.body.filter(org => (org.capabilities || []).includes('chat')).slice(0, 10);
+        for (const org of subscriptions) {
+          const usage = await get(`/api/organizations/${encodeURIComponent(org.uuid)}/usage?cedar_ember=1&skip_spend=1`);
+          if (usage.body) accounts.push({cedar_ember: usage.body.cedar_ember || null});
+        }
+        return subscriptions.length && !accounts.length ? null : JSON.stringify({accounts});
+        """,
+        parse: { try ClaudeResetsParser.reading($0, at: $1) })
+
     // MARK: Claude Platform
 
-    private static let claude = WebSite(
+    private static let claudePlatform = WebSite(
         service: .claudeAPI, ownPlace: UUID(uuidString: "6A1D0C52-3C0B-4E7E-9B52-0F6E5C1B7A01")!,
         page: URL(string: "https://platform.claude.com/settings/billing")!, domains: ["claude.com", "claude.ai", "anthropic.com"],
         collect: """

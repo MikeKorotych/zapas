@@ -25,10 +25,11 @@ struct NoticeTests {
 
     private static let full = Reading(takenAt: now, meters: [meter("5h", "5 год", 0, in: hour), meter("7d", "Тиждень", 0.04, in: day)], balances: [
         Balance(id: "c", amount: 100, unit: .money("USD"), grants: [Grant(amount: 40, expiresAt: now.addingTimeInterval(20 * hour))]),
-    ], resetsBurnAt: [now.addingTimeInterval(5 * hour)])
+    ], resetCards: [ResetCard(id: "a", expiresAt: now.addingTimeInterval(5 * hour))])
 
     @Test func nothingIsToldUntilAsked() {
-        #expect(NoticeSettings().isSilent)
+        #expect(!NoticeSettings().isSilent && NoticeSettings().cards)
+        #expect(Self.settings { $0.cards = false }.isSilent)
         #expect(Self.due(Self.full) { _ in }.isEmpty)
     }
 
@@ -92,6 +93,25 @@ struct NoticeTests {
         #expect(early(reading(0.5, 3 * Self.day), reading(0.4, 3 * Self.day)).isEmpty)
         #expect(early(reading(0.1, -60), reading(1, 7 * Self.day)).isEmpty)
         #expect(early(reading(0.5, 3 * Self.day), reading(0.5, 4 * Self.day)).isEmpty)
+    }
+
+    @Test("A new limit reset, whether Codex names the cards or only counts them")
+    func granted() {
+        func reading(_ cards: [ResetCard]?) -> Reading { Reading(takenAt: Self.now, meters: [Self.meter("7d", "Тиждень", 0.04, in: Self.day)], resetCards: cards) }
+        func granted(_ old: [ResetCard]?, _ new: [ResetCard]?, _ edit: (inout NoticeSettings) -> Void = { _ in }) -> Notice? {
+            Notice.granted(from: reading(old), to: reading(new), of: .codex, settings: Self.settings(edit), at: Self.now)
+        }
+        let a = ResetCard(id: "a", expiresAt: Self.now + 9 * Self.day), b = ResetCard(id: "b", expiresAt: Self.now + 3 * Self.day)
+        #expect(granted([], [a])?.title == "Codex: вам дали скидання ліміту")
+        #expect(granted([], [a])?.text.hasPrefix("Зараз лишилося 4 %. Діє до ") == true)
+        #expect(granted([a], [a, b])?.subject == "b")
+        // One used and another one given.
+        #expect(granted([a], [b])?.subject == "b")
+        #expect(granted([], [ResetCard(), ResetCard()])?.title == "Codex: вам дали 2 скидання")
+        #expect(granted([a, b], [a]) == nil && granted([a], [a]) == nil && granted([ResetCard()], [ResetCard()]) == nil)
+        // After an update from a version that did not count them.
+        #expect(granted(nil, [a]) == nil)
+        #expect(granted([], [a]) { $0.cards = false } == nil)
     }
 
     @Test("The same event with a slightly different time is told once")

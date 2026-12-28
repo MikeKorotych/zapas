@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the user wants to be told about without opening the panel. Everything is off at first.
+/// What the user wants to be told about without opening the panel. Everything is off at first, except the cards.
 public struct NoticeSettings: Codable, Equatable, Sendable {
     /// Money, credits and saved up resets with a date.
     public var burning = false
@@ -13,12 +13,15 @@ public struct NoticeSettings: Codable, Equatable, Sendable {
     /// The same for the limit of a few hours, but only when it was in the way: otherwise it is a message every five hours.
     public var hours = false
 
+    /// A limit reset was handed out. They are rare, and one not noticed in time burns.
+    public var cards = true
+
     public static let days = [1, 2, 3, 7]
     public static let lowLimits = [0.05, 0.1, 0.15, 0.25]
 
     public init() {}
 
-    public var isSilent: Bool { !burning && !low && !week && !hours }
+    public var isSilent: Bool { !burning && !low && !week && !hours && !cards }
 }
 
 /// What another version of the app has saved keeps everything that this one knows.
@@ -35,12 +38,13 @@ extension NoticeSettings {
         read(.lowLimit, \.lowLimit)
         read(.week, \.week)
         read(.hours, \.hours)
+        read(.cards, \.cards)
     }
 }
 
 /// One event worth a message. The app looks once a minute, so the same event is seen many times and told once.
 public struct Notice: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case burning, low, renewed }
+    public enum Kind: String, Codable, Sendable { case burning, low, renewed, granted }
 
     public var kind: Kind
     public var service: ServiceID
@@ -77,6 +81,20 @@ public struct Notice: Codable, Equatable, Sendable {
             return Notice(kind: .renewed, service: service, subject: meter.id, date: now, title: t("\(service.name): ліміт оновили достроково", "\(service.name): the limit was reset early"),
                           text: t("\(meter.title): було \(Format.percent(before.remaining)), тепер \(Format.percent(meter.remaining)).", "\(meter.title): it was \(Format.percent(before.remaining)), now \(Format.percent(meter.remaining))."))
         }
+    }
+
+    /// Limit resets that were not there the last time.
+    public static func granted(from old: Reading, to new: Reading, of service: ServiceID, settings: NoticeSettings, at now: Date) -> Notice? {
+        guard settings.cards, let before = old.resetCards else { return nil }
+        let cards = new.resetCards(at: now), known = Set(before.compactMap(\.id))
+        // Without names only the number tells.
+        let fresh = cards.contains { $0.id == nil } || before.contains { $0.id == nil } ? Array(cards.suffix(max(0, cards.count - before.count))) : cards.filter { !known.contains($0.id!) }
+        guard let first = fresh.first else { return nil }
+        let left = new.headline(at: now).map { t("Зараз лишилося \(Format.percent($0.remaining)). ", "\(Format.percent($0.remaining)) is left now. ") } ?? ""
+        let until = first.expiresAt.map { t("Діє до \(Format.moment($0, now: now)).", "Good until \(Format.moment($0, now: now)).") } ?? t("Натисніть, щоб скористатися.", "Click to use it.")
+        return Notice(kind: .granted, service: service, subject: fresh.map { $0.id ?? "?" }.joined(separator: ","), date: now,
+                      title: fresh.count == 1 ? t("\(service.name): вам дали скидання ліміту", "\(service.name): you got a limit reset") : t("\(service.name): вам дали \(Format.resets(fresh.count))", "\(service.name): you got \(Format.resets(fresh.count))"),
+                      text: left + until)
     }
 
     private static func burning(_ reading: Reading, _ service: ServiceID, _ settings: NoticeSettings, _ now: Date) -> [Notice] {

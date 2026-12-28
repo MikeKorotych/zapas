@@ -51,6 +51,31 @@ private let now = date("2026-12-24T16:00:00Z")
         #expect(throws: SourceError.signedOut("Claude Code працює без підписки. Увійдіть: claude /login")) { try claude("null", available: false) }
     }
 
+    @Test func claudeResetsComeFromItsWebsite() throws {
+        func grant(_ id: String, left: Int, clears: String, used: String, starts: String = "2026-11-09T18:00:00+00:00") -> String {
+            #"{"id":"\#(id)","resets_total":3,"resets_left":\#(left),"starts_at":"\#(starts)","ends_at":"2027-03-09T07:59:00+00:00","clears":\#(clears),"percent_used":\#(used)}"#
+        }
+        let fable = grant("fable", left: 1, clears: #"["seven_day_overage_included"]"#, used: #"{"seven_day_overage_included":0,"seven_day":55}"#)
+        let all = grant("all", left: 2, clears: #"["five_hour","seven_day"]"#, used: #"{"five_hour":0,"seven_day":55}"#)
+        let used = grant("used", left: 0, clears: #"["seven_day"]"#, used: "{}"), later = grant("later", left: 1, clears: #"["seven_day"]"#, used: "{}", starts: "2027-01-09T18:00:00+00:00")
+        let reading = try ClaudeResetsParser.reading(json(#"{"accounts":[{"cedar_ember":null},{"cedar_ember":{"eligible":true,"grants":[\#([fable, all, used, later].joined(separator: ","))]}}]}"#), at: now)
+        let end = date("2027-03-09T07:59:00Z")
+        #expect(reading.resetCards == [ResetCard(id: "fable#1", expiresAt: end, model: "Fable", isIdle: true),
+                                       ResetCard(id: "all#1", expiresAt: end, isIdle: false), ResetCard(id: "all#2", expiresAt: end, isIdle: false)])
+        // No gifts now is an answer, no subscription is not.
+        #expect(try ClaudeResetsParser.reading(json(#"{"accounts":[{"cedar_ember":null}]}"#), at: now).resetCards == [])
+        #expect(throws: SourceError.self) { try ClaudeResetsParser.reading(json(#"{"accounts":[]}"#), at: now) }
+    }
+
+    @Test func windowsKnowTheirLength() throws {
+        let claude = try claude(#"{"five_hour":{"utilization":80,"resets_at":"2026-12-24T18:00:00Z"},"seven_day":{"utilization":25,"resets_at":"2026-12-29T09:00:00Z"}}"#)
+        #expect(claude.meters.map(\.length) == [5 * 3600, 7 * 86_400])
+        let codex = try CodexParser.reading(json(#"{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300},"secondary":{"usedPercent":1}}}"#), at: now)
+        #expect(codex.meters.map(\.length) == [5 * 3600, nil])
+        let grok = try GrokParser.reading(json(#"{"config":{"currentPeriod":{"start":"2026-12-19T08:00:00Z","end":"2026-12-26T08:00:00Z"}}}"#), at: now)
+        #expect(grok.meters.map(\.length) == [7 * 86_400])
+    }
+
     @Test func codexWeekAndCredits() throws {
         let reading = try CodexParser.reading(json(#"""
         {"rateLimits":{"limitId":"codex","primary":{"usedPercent":91,"windowDurationMins":10080,"resetsAt":1798600000},"secondary":null,
@@ -64,7 +89,8 @@ private let now = date("2026-12-24T16:00:00Z")
         #expect(abs(reading.headline(at: now)!.remaining - 0.09) < 0.0001)
         #expect(reading.balances.first?.amount == 1000.5)
         #expect(abs(reading.balances.first!.worth! - 40.02) < 0.0001)
-        #expect(reading.notes == ["Скидань ліміту в запасі: 2"])
+        // Only the number is known.
+        #expect(reading.resetCards == [ResetCard(), ResetCard()])
     }
 
     @Test func codexSavedResetsKeepTheirExpiry() throws {
@@ -75,8 +101,12 @@ private let now = date("2026-12-24T16:00:00Z")
           {"id":"b","resetType":"codexRateLimits","status":"available","grantedAt":1797000000,"expiresAt":null},
           {"id":"c","resetType":"codexRateLimits","status":"redeemed","grantedAt":1797000000,"expiresAt":1798500000}]}}
         """#), at: now)
-        #expect(reading.notes == ["Скидань ліміту в запасі: 3"])
-        #expect(reading.resetsBurnAt == [Date(timeIntervalSince1970: 1_799_000_000)])
+        let burnsAt = Date(timeIntervalSince1970: 1_799_000_000)
+        #expect(reading.resetCards == [ResetCard(id: "a", expiresAt: burnsAt), ResetCard(id: "b"), ResetCard()])
+        #expect(reading.nextResetToBurn(after: now) == burnsAt)
+        // The one that burns first is used first, and a burned one is not offered.
+        #expect(reading.resetCards(at: now).first?.id == "a")
+        #expect(reading.resetCards(at: burnsAt + 1).map(\.id) == ["b", nil])
     }
 
     @Test func codexShortWindowComesFirst() throws {

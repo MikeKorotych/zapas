@@ -23,14 +23,14 @@ public enum ClaudeParser {
         guard limits.exists else { throw SourceError.failed(t("Claude зараз не віддає ліміти", "Claude does not give the limits right now")) }
 
         var meters: [Meter] = []
-        func add(_ id: String, _ title: String, _ window: JSON, headline: Bool) {
+        func add(_ id: String, _ title: String, _ window: JSON, headline: Bool, length: TimeInterval = Meter.week) {
             guard let used = window["utilization"].number else { return }
             // At the limit the precise value can still read just under 100.
             let shown = used >= 100 ? 100 : (window["utilization_precise"].number ?? used)
-            meters.append(Meter(id: id, title: title, remaining: 1 - shown / 100, resetsAt: window["resets_at"].isoDate, isHeadline: headline))
+            meters.append(Meter(id: id, title: title, remaining: 1 - shown / 100, resetsAt: window["resets_at"].isoDate, isHeadline: headline, length: length))
         }
         // Not every plan has a five-hour window: Ultra answers null here even in the middle of work.
-        add("5h", t("5 год", "5 h"), limits["five_hour"], headline: true)
+        add("5h", t("5 год", "5 h"), limits["five_hour"], headline: true, length: 5 * Meter.hour)
         add("7d", t("Тиждень", "Week"), limits["seven_day"], headline: true)
         for model in limits["model_scoped"].array {
             guard let name = model["display_name"].string else { continue }
@@ -44,6 +44,27 @@ public enum ClaudeParser {
         // When Anthropic does not answer, Claude Code repeats the last answer it has. This field says when it was given.
         let takenAt = min(now, limits["seven_day_breakdown"]["as_of"].isoDate ?? now)
         return Reading(takenAt: takenAt, plan: plan, meters: meters)
+    }
+}
+
+/// The saved up resets of Claude. Claude Code does not know about them, only the usage page of claude.ai does.
+public enum ClaudeResetsParser {
+    /// `accounts` are the answers to `usage?cedar_ember=1`, one for each organization with a subscription.
+    public static func reading(_ data: Data, at now: Date) throws -> Reading {
+        let accounts = try JSON(data: data)["accounts"].array
+        guard !accounts.isEmpty else { throw SourceError.failed(t("У цьому акаунті немає підписки Claude", "This account has no Claude subscription")) }
+        var cards: [ResetCard] = []
+        for grant in accounts.flatMap({ $0["cedar_ember"]["grants"].array }) {
+            guard let left = grant["resets_left"].number, left >= 1, grant["starts_at"].isoDate.map({ $0 <= now }) ?? true else { continue }
+            let limits = grant["clears"].array.compactMap(\.string), used = limits.compactMap { grant["percent_used"][$0].number }
+            let isIdle = used.isEmpty || used.count < limits.count ? nil : used.allSatisfy { $0 <= 0 }
+            for _ in 0..<min(99, Int(left)) {
+                // One grant is several cards, and two accounts may have the same grant.
+                let name = grant["id"].string ?? "reset", number = cards.filter { $0.id?.hasPrefix("\(name)#") ?? false }.count + 1
+                cards.append(ResetCard(id: "\(name)#\(number)", expiresAt: grant["ends_at"].isoDate, model: limits == ["seven_day_overage_included"] ? "Fable" : nil, isIdle: isIdle))
+            }
+        }
+        return Reading(takenAt: now, resetCards: cards)
     }
 }
 
@@ -64,7 +85,7 @@ public enum CodexParser {
                 guard let used = window["usedPercent"].number else { continue }
                 let title = window["windowDurationMins"].number.map(windowTitle) ?? t("Ліміт", "Limit")
                 meters.append(Meter(id: "\(prefix)-\(key)", title: name.map { "\($0) · \(title.lowercased())" } ?? title, remaining: 1 - used / 100,
-                                    resetsAt: window["resetsAt"].unixDate, isHeadline: headline))
+                                    resetsAt: window["resetsAt"].unixDate, isHeadline: headline, length: window["windowDurationMins"].number.map { $0 * 60 }))
             }
         }
         add("main", limits, name: nil, headline: true)
@@ -80,12 +101,13 @@ public enum CodexParser {
         }
         guard !meters.isEmpty || !balances.isEmpty else { throw SourceError.unreadable(t("Codex не назвав жодного ліміту", "Codex named no limits")) }
 
-        var notes: [String] = []
+        // The list may be shorter than the count or not there at all.
         let saved = result["rateLimitResetCredits"]
-        if let resets = saved["availableCount"].number, resets > 0 { notes.append(t("Скидань ліміту в запасі: \(Int(resets))", "Saved limit resets: \(Int(resets))")) }
-        let burnAt = saved["credits"].array.filter { $0["status"].string == "available" }.compactMap { $0["expiresAt"].unixDate }
-        return Reading(takenAt: now, plan: limits["planType"].string.map(planName), meters: meters, balances: balances, notes: notes,
-                       resetsBurnAt: burnAt.isEmpty ? nil : burnAt)
+        let cards = saved["availableCount"].number.map { count in
+            let known = saved["credits"].array.filter { $0["status"].string == "available" }.map { ResetCard(id: $0["id"].string, expiresAt: $0["expiresAt"].unixDate) }
+            return Array(known.prefix(max(0, Int(count)))) + Array(repeating: ResetCard(), count: max(0, min(99, Int(count)) - known.count))
+        }
+        return Reading(takenAt: now, plan: limits["planType"].string.map(planName), meters: meters, balances: balances, resetCards: cards)
     }
 
     static func planName(_ type: String) -> String {
@@ -102,10 +124,12 @@ public enum GrokParser {
             throw SourceError.unreadable(t("у відповіді Grok немає лімітів", "no limits in the answer of Grok"))
         }
         let titles = ["USAGE_PERIOD_TYPE_DAILY": t("День", "Day"), "USAGE_PERIOD_TYPE_WEEKLY": t("Тиждень", "Week"), "USAGE_PERIOD_TYPE_MONTHLY": t("Місяць", "Month")]
+        let end = period["end"].isoDate ?? config["billingPeriodEnd"].isoDate
+        let length = end.flatMap { end in period["start"].isoDate.map { end.timeIntervalSince($0) } }
         // At the start of a period, before the first request, the percentage is left out.
         let used = config["creditUsagePercent"].number ?? 0
         let meter = Meter(id: "period", title: period["type"].string.flatMap { titles[$0] } ?? t("Ліміт", "Limit"), remaining: 1 - used / 100,
-                          resetsAt: period["end"].isoDate ?? config["billingPeriodEnd"].isoDate, isHeadline: true)
+                          resetsAt: end, isHeadline: true, length: length)
         // The prepaid API wallet, in cents.
         let balances = config["prepaidBalance"]["val"].number.map { [Balance(id: "prepaid", amount: $0 / 100, unit: .money("USD"))] } ?? []
         return Reading(takenAt: now, plan: result["subscription_tier"].string, meters: [meter], balances: balances)
@@ -129,7 +153,8 @@ public enum AntigravityParser {
                 let pool = isGemini ? "Gemini" : (id.hasPrefix("3p") ? t("Claude і GPT", "Claude and GPT") : name)
                 let window = ["weekly": t("тиждень", "week"), "5h": t("5 год", "5 h")][bucket["window"].string ?? ""] ?? bucket["window"].string ?? ""
                 // Other vendors' models are a bonus with their own pool; Gemini is what the subscription is for.
-                meters.append(Meter(id: id, title: "\(pool) · \(window)", remaining: left, resetsAt: bucket["reset_time"].isoDate, isHeadline: isGemini))
+                meters.append(Meter(id: id, title: "\(pool) · \(window)", remaining: left, resetsAt: bucket["reset_time"].isoDate, isHeadline: isGemini,
+                                    length: ["weekly": Meter.week, "5h": 5 * Meter.hour][bucket["window"].string ?? ""]))
             }
         }
         guard !meters.isEmpty else { throw SourceError.unreadable(t("у відповіді Antigravity немає лімітів", "no limits in the answer of Antigravity")) }

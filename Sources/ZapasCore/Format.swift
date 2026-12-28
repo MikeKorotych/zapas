@@ -6,6 +6,12 @@ public enum Format {
     private static let signs = ["USD": "$", "EUR": "€", "GBP": "£", "UAH": "₴"]
 
     /// "76 %", and never "0 %" while something is left.
+    /// "1 скидання", "2 скидання", "5 скидань"
+    public static func resets(_ count: Int) -> String {
+        let isFew = (1...4).contains(count % 10) && !(11...14).contains(count % 100)
+        return t("\(count) \(isFew ? "скидання" : "скидань")", "\(count) \(count == 1 ? "reset" : "resets")")
+    }
+
     public static func percent(_ fraction: Double) -> String {
         percentDigits(fraction) + t(" %", "%")
     }
@@ -60,10 +66,10 @@ public enum Format {
         return signs[currency].map { $0 + whole(balance.amount) } ?? "\(whole(balance.amount)) \(currency)"
     }
 
-    /// "27 груд.", with the year only when it is not this one.
+    /// "27 груд.", with the year only when it is another one and half a year away: at the end of December "9 січ." needs none.
     public static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
-        guard calendar.component(.year, from: date) != calendar.component(.year, from: now) else { return date.formatted(style) }
+        guard calendar.component(.year, from: date) != calendar.component(.year, from: now), abs(date.timeIntervalSince(now)) > 183 * 86_400 else { return date.formatted(style) }
         return "\(date.formatted(style))\(t("", ",")) \(calendar.component(.year, from: date))"
     }
 

@@ -45,7 +45,7 @@ struct ServicesSettings: View {
 
     @ViewBuilder private func row(_ service: ServiceID) -> some View {
         switch service {
-        case .claude: ToolRow(store: store, service: service, tool: "claude")
+        case .claude: ClaudeRow(store: store)
         case .codex: ToolRow(store: store, service: service, tool: "codex")
         case .antigravity: ToolRow(store: store, service: service, tool: "agy")
         case .grok: ToolRow(store: store, service: service, tool: "grok")
@@ -110,6 +110,27 @@ private struct ToolRow: View {
     var body: some View {
         Named(store: store, service: service, hint: t("через \(tool)", "through \(tool)")) { EmptyView() }
     }
+}
+
+/// The limits come from Claude Code, but only the website knows about the saved up resets.
+private struct ClaudeRow: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        let resets = store.snapshot.claudeResets
+        Named(store: store, service: .claude, hint: t("через claude", "through claude")) {
+            if resets.isConnected {
+                if let problem = resets.problem { Text(problem).font(.caption).foregroundStyle(Theme.warning).lineLimit(1) }
+                if resets.needsSignIn { Button(t("Увійти знову…", "Sign in again…")) { signIn() } }
+                Button(t("Відключити картки", "Disconnect the resets")) { store.disconnectClaudeResets() }
+            } else {
+                Button(t("Картки скидання…", "Limit resets…")) { signIn() }
+                    .help(t("Увійдіть на claude.ai, щоб бачити картки скидання ліміту: Claude Code про них не знає", "Sign in at claude.ai to see the saved limit resets: Claude Code does not know about them"))
+            }
+        }
+    }
+
+    private func signIn() { SignInWindow.open(WebSite.of(.claude), store: store) }
 }
 
 private struct SiteRow: View {

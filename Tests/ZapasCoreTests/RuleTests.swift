@@ -71,10 +71,10 @@ private let kyiv: Calendar = {
 
     @Test func aSavedResetBurnsLikeMoney() {
         let soon = now.addingTimeInterval(2 * 86_400 + 3600)
-        let reading = Reading(takenAt: now, resetsBurnAt: [now.addingTimeInterval(-60), soon.addingTimeInterval(86_400), soon])
+        let reading = Reading(takenAt: now, resetCards: [now.addingTimeInterval(-60), soon.addingTimeInterval(86_400), soon].map { ResetCard(expiresAt: $0) })
         let items = Attention.items([.codex: reading], now: now)
         #expect(items.map(\.deadline) == [soon] && items[0].text.hasPrefix("скидання ліміту згорить ") && items[0].text.hasSuffix("за 2 дн 1 год"))
-        #expect(Attention.items([.codex: Reading(takenAt: now, resetsBurnAt: [now.addingTimeInterval(30 * 86_400)])], now: now).isEmpty)
+        #expect(Attention.items([.codex: Reading(takenAt: now, resetCards: [ResetCard(expiresAt: now.addingTimeInterval(30 * 86_400))])], now: now).isEmpty)
     }
 
     @Test func packsOfOneDayBurnTogether() {
@@ -122,6 +122,7 @@ private let kyiv: Calendar = {
         #expect(Format.duration(16.4 * 86_400) == "16 дн")
         #expect(Format.duration(20) == "менше хвилини")
         #expect(Format.day(date("2026-12-27T10:00:00Z"), now: now, calendar: kyiv) == "27 груд.")
+        #expect(Format.day(date("2027-01-09T10:00:00Z"), now: now, calendar: kyiv) == "9 січ.")
         #expect(Format.day(date("2027-08-01T10:00:00Z"), now: now, calendar: kyiv) == "1 серп. 2027")
         #expect(Format.moment(date("2026-12-28T06:30:49Z"), now: now, calendar: kyiv) == "28 груд. о 08:30")
         #expect(Format.moment(date("2026-12-24T21:15:00Z"), now: now, calendar: kyiv) == "о 23:15")

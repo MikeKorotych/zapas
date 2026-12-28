@@ -15,7 +15,7 @@ final class ChildProcess {
     /// Tools are started one after another: together they take a few hundred megabytes and every core.
     static let queue = DispatchQueue(label: "zapas.tools", qos: .utility)
 
-    static func run<T>(_ executable: URL, _ arguments: [String], timeout: TimeInterval, _ talk: @escaping (ChildProcess) throws -> T) async throws -> T {
+    static func run<T>(_ executable: URL, _ arguments: [String], timeout: TimeInterval, on queue: DispatchQueue = queue, _ talk: @escaping (ChildProcess) throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 continuation.resume(with: Result {

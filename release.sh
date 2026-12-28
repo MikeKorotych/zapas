@@ -10,6 +10,7 @@ identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep 'De
 ARCHS="arm64 x86_64" TIMESTAMP="--timestamp" SIGN_IDENTITY="$identity" ./build-app.sh --only-build
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
 image="build/$name-$version.dmg"
+[ -f "notes/$version.md" ] || { echo "No notes/$version.md"; exit 1; }
 
 notarize() { xcrun notarytool submit "$1" --keychain-profile "${NOTARY_PROFILE:-notary}" --wait; }
 
@@ -33,4 +34,5 @@ if [ "${1:-}" != "--draft" ]; then
   xcrun stapler staple "$image"
   spctl --assess --type open --context context:primary-signature --verbose "$image"
 fi
+./Tools/appcast.sh "$app" "$image" "notes/$version.md"
 shasum -a 256 "$image"
