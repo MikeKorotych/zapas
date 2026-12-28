@@ -5,26 +5,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.6</title>
-      <pubDate>Mon, 28 Dec 2026 15:37:02 +0000</pubDate>
-      <sparkle:version>8</sparkle:version>
-      <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+      <title>Zapas 1.6.1</title>
+      <pubDate>Mon, 28 Dec 2026 16:32:06 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- Spending history: how many tokens Claude Code, Codex, Antigravity and Grok used in a day, a week, a month or three, and what they would cost at API prices, by service and by model. Zapas counts only after you agree, from the logs on this Mac.
-- Two new services: GitHub Copilot and Grok Build (formerly Cursor). Turn them on in Settings > Services.
-- The first launch finds the tools on your Mac, turns on only those and shows what else you can connect.
-- Opening the panel also looks for a new version, so an update shows up sooner.
+      <description sparkle:format="plain-text"><![CDATA[- Refreshing is quicker: with the panel open the services are asked side by side and not one after another.
+- The refresh button always answers a press, shows a check mark when everything is up to date, and says whom it still waits for when you point at it.
+- Refreshing also looks for a new version of Zapas, and so does opening the panel.
 
 ---
 
-- Історія витрат: скільки токенів Claude Code, Codex, Antigravity і Grok витратили за день, тиждень, місяць чи три і скільки це коштувало б за цінами API, по сервісах і моделях. «Запас» рахує лише після вашої згоди, з журналів на цьому Mac.
-- Два нові сервіси: GitHub Copilot і Grok Build (раніше Cursor). Увімкнути їх можна в «Налаштування» → «Сервіси».
-- Перший запуск сам знаходить програми на Mac, вмикає лише їх і показує, що ще можна підключити.
-- Відкрита панель тепер теж перевіряє, чи є нова версія, тож про оновлення ви дізнаєтеся швидше.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6/Zapas-1.6.dmg" type="application/octet-stream" sparkle:edSignature="v5xMeoxCX+iE8uepP/BidM/suZXtOGRk1vscyRbHi3OdTsQFWoJ/3W6uh7eVvCpLbj2NpnfAFlIFNagOWQ3/AA==" length="5981827"></enclosure>
+- Оновлення швидше: коли панель відкрита, «Запас» питає сервіси одночасно, а не по черзі.
+- Кнопка оновлення завжди реагує на натискання, показує галочку, коли все свіже, а якщо навести на неї – кого ще чекає.
+- Разом із числами перевіряється й нова версія «Запасу». Те саме – коли відкриваєте панель.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6.1/Zapas-1.6.1.dmg" type="application/octet-stream" sparkle:edSignature="mdNgP+9wtzURR+Zxy1xKPjt8PgebV9NDLXt+jybPK3GU5fLCdpJnRDL0ykFqj2u9RsGBvKqYLIwLvlo7Cs6iAw==" length="6004335"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Jg4Vv6UDbN4DPd5XS5NVUcT9FA1Q3a+eU9OsSxmXd28XyIZAM+B+SXApq8YAeqQQ0X/V41Y4ufc8mE3gIxEkDA==
-length: 2610
+edSignature: pbctFxLa9nuJTMyw0NbaKWb7F3r9URq6yNtdN1CE4V3yhZeyLmJH7nbHi84+eq0fhQ2IA9WMOpbd6kkBSix3Bg==
+length: 2050
 -->
