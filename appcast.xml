@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Zapas</title>
+    <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
+    <item>
+      <title>Zapas 1.5</title>
+      <pubDate>Mon, 28 Dec 2026 10:10:37 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text"><![CDATA[- Updates come by themselves: a notification, a dot in the menu bar and one Update button on the panel.
+- Saved limit resets of Codex and Claude: see how many you have and get told about a new one. A Codex reset is used right on the panel, a Claude one on claude.ai. For Claude, sign in once in Settings > Services.
+- A tick on every bar shows how much time is left until the reset, so you see whether you spend faster than time passes. It can be turned off in Settings > Panel.
+
+---
+
+- Оновлення тепер приходять самі: сповіщення, крапка в рядку меню й одна кнопка «Оновити» на панелі.
+- Картки скидання ліміту Codex і Claude: видно, скільки їх, і «Запас» повідомляє про нову. Картку Codex можна застосувати просто з панелі, картку Claude – на claude.ai. Для Claude один раз увійдіть у «Налаштування» → «Сервіси».
+- Риска на кожній смузі показує, скільки часу лишилося до оновлення: одразу видно, чи не витрачаєте ви ліміт швидше, ніж минає час. Вимкнути її можна в «Налаштування» → «Панель».]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.5/Zapas-1.5.dmg" type="application/octet-stream" sparkle:edSignature="r/wbh0L3T7bwYIOWF6La0+lESjcOQTDSX0B5CSkHV9Y4yV1ivumvfAUDdj6tJZKAn60rneHEuwYpgbJlMaTqCQ==" length="4779259"></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: WNIS/ahUSiGvoeSsQgIF0lzeOgZNulU19jxpKDxyADtB5Fexf3YMGaW9zijJ3z4uLJlV2uYUlwXQ8JT0Cz7eBg==
+length: 2519
+-->
