@@ -106,14 +106,20 @@ struct Bar: View {
     var body: some View {
         GeometryReader { space in
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.10))
+                Capsule().fill(Theme.track)
                 if let remaining, remaining > 0 {
                     Capsule().fill(Theme.level(remaining)).frame(width: max(thickness, space.size.width * remaining))
                 }
-                // A gap on both sides, so that the tick is seen on any colour.
-                if let timeLeft { Rectangle().frame(width: 6).offset(x: place(timeLeft, in: space) - 3).blendMode(.destinationOut) }
             }
-            .compositingGroup()
+            // A gap on both sides, so that the tick is seen on any colour. Cut out of the bar itself, see `Ring`.
+            .mask(alignment: .leading) {
+                if let timeLeft {
+                    let middle = place(timeLeft, in: space)
+                    HStack(spacing: 6) { Rectangle().frame(width: max(0, middle - 3)); Rectangle() }.padding(.leading, min(0, middle - 3))
+                } else {
+                    Rectangle()
+                }
+            }
             .overlay(alignment: .leading) {
                 if let timeLeft { Capsule().fill(Theme.tick).frame(width: 2, height: thickness + 6).offset(x: place(timeLeft, in: space) - 1) }
             }

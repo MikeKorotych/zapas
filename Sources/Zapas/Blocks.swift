@@ -140,26 +140,29 @@ private struct Ring: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(.primary.opacity(0.10), lineWidth: 6)
+            Circle().stroke(Theme.track, lineWidth: 6)
             if let remaining, remaining > 0 {
                 Circle().trim(from: 0, to: remaining)
                     .stroke(Theme.level(remaining), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            if let timeLeft { tick(at: timeLeft, width: 5, height: 14).blendMode(.destinationOut) }
+        }
+        // The gap is cut out of the ring itself: a hole drawn over it shows as a grey blot on the glass of the panel.
+        .mask {
+            let gap = timeLeft == nil ? 0 : 0.015
+            Circle().trim(from: gap, to: 1 - gap).stroke(lineWidth: 8).rotationEffect(.degrees(360 * (timeLeft ?? 0) - 90))
         }
         .padding(3)
-        .compositingGroup()
-        .overlay { if let timeLeft { tick(at: timeLeft, width: 2, height: 10).foregroundStyle(Theme.tick) } }
+        .overlay { if let timeLeft { tick(at: timeLeft).foregroundStyle(Theme.tick) } }
         .animation(.snappy, value: remaining)
     }
 }
 
 private extension Ring {
     /// Stands across the ring, where the arc would end if the limit were spent evenly.
-    func tick(at share: Double, width: CGFloat, height: CGFloat) -> some View {
-        Capsule().frame(width: width, height: height)
-            .frame(maxHeight: .infinity, alignment: .top).padding(.top, 3 - height / 2)
+    func tick(at share: Double) -> some View {
+        Capsule().frame(width: 2, height: 10)
+            .frame(maxHeight: .infinity, alignment: .top).padding(.top, -2)
             .rotationEffect(.degrees(360 * share))
     }
 }

@@ -21,6 +21,8 @@ enum Theme {
     static let tick = adaptive(NSColor(white: 0, alpha: 0.62), NSColor(white: 1, alpha: 0.85))
     /// The plate under the warnings: plain grey. Glass there took on the colours of the desktop.
     static let plate = adaptive(NSColor(white: 0, alpha: 0.06), NSColor(white: 1, alpha: 0.09))
+    /// The spent part of a bar or a ring. The system's primary colour, made this faint, is lost on glass.
+    static let track = adaptive(NSColor(white: 0, alpha: 0.10), NSColor(white: 1, alpha: 0.13))
 
     /// The one main button on a card: white text has to be readable on it.
     static let action = Color(nsColor: rgb(0.11, 0.52, 0.42))
