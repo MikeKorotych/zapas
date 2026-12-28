@@ -68,12 +68,14 @@ private let now = date("2026-12-24T16:00:00Z")
     }
 
     @Test func windowsKnowTheirLength() throws {
+        // Counted beforehand: older compilers give up on sums inside `#expect`.
+        let hours: TimeInterval = 5 * 3600, week: TimeInterval = 7 * 86_400
         let claude = try claude(#"{"five_hour":{"utilization":80,"resets_at":"2026-12-24T18:00:00Z"},"seven_day":{"utilization":25,"resets_at":"2026-12-29T09:00:00Z"}}"#)
-        #expect(claude.meters.map(\.length) == [5 * 3600, 7 * 86_400])
+        #expect(claude.meters.map(\.length) == [hours, week])
         let codex = try CodexParser.reading(json(#"{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300},"secondary":{"usedPercent":1}}}"#), at: now)
-        #expect(codex.meters.map(\.length) == [5 * 3600, nil])
+        #expect(codex.meters.map(\.length) == [hours, nil])
         let grok = try GrokParser.reading(json(#"{"config":{"currentPeriod":{"start":"2026-12-19T08:00:00Z","end":"2026-12-26T08:00:00Z"}}}"#), at: now)
-        #expect(grok.meters.map(\.length) == [7 * 86_400])
+        #expect(grok.meters.map(\.length) == [week])
     }
 
     @Test func codexWeekAndCredits() throws {
