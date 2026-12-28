@@ -67,7 +67,7 @@ struct GeneralSettings: View {
             if store.ledger.hasLogs { SpendingSettings(store: store, ledger: store.ledger) }
             Section {
                 UpdateSettings(updater: store.updater)
-                LabeledContent(t("Код", "Code")) { Link("github.com/MikeKorotych/zapas", destination: Project.url) }
+                LabeledContent(t("Код", "Code")) { Link("github.com/MikeKorotych/zapas", destination: Project.url).foregroundStyle(Theme.plenty) }
             }
         }
         .formStyle(.grouped).toggleStyle(.green(.checkbox))

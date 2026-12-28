@@ -20,6 +20,14 @@ All numbers in the pictures are made up.
 2. Open it and drag Zapas to Applications.
 3. Start Zapas. The first launch shows which tools it has found on your Mac and what else you can connect. After that it lives in the menu bar.
 
+Or with Homebrew:
+
+```sh
+brew tap mikekorotych/tap
+brew trust --tap mikekorotych/tap
+brew install --cask zapas
+```
+
 Needs macOS 26 or later. The app is signed and checked by Apple (notarized). Updates come by themselves: Zapas looks for a new version once an hour, and also when you open the panel, tells you with one notification and a dot in the menu bar, and installs it when you press Update on the panel. The General tab can turn this off or install new versions without asking. Version 1.4.1 and older cannot do this, so download the newer one once by hand.
 
 On its first start the app adds itself to the login items; the General tab in settings turns that off.

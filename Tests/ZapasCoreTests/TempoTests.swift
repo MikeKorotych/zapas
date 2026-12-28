@@ -48,6 +48,14 @@ import Testing
         #expect(empty.count == 1 && !empty[0].contains("закінчиться") && !empty[0].contains("runs out"))
     }
 
+    @Test func theForecastIsNeverInThePast() throws {
+        // Four minutes past a full ten: rounded down, the end would be before now.
+        let now = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 600).rounded(.down) * 600 + 240)
+        let meter = Meter(id: "5h", title: "5h", remaining: 0.01, resetsAt: now.addingTimeInterval(4 * Meter.hour), isHeadline: true, length: 5 * Meter.hour)
+        let end = try #require(meter.runsOutEarly(at: now))
+        #expect(end > now && end.timeIntervalSince(now) < 600)
+    }
+
     @Test func theForecastIsToldOnceInAWindow() throws {
         var snapshot = Snapshot(), settings = NoticeSettings()
         func due() -> [Notice] { Notice.due(snapshot, of: Arrangement(), settings: settings, at: now) }
