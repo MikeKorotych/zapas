@@ -5,6 +5,27 @@ public enum ResetOutcome: String, Sendable {
     case reset, nothingToReset, noCredit, alreadyRedeemed
 }
 
+/// One attempt to use a card. Kept until Codex has answered for sure.
+public struct ResetAttempt: Codable, Equatable, Sendable {
+    public var card: String?
+    public var key: String
+    public var at: Date
+
+    public init(card: String?, key: String = UUID().uuidString, at: Date) {
+        self.card = card
+        self.key = key
+        self.at = at
+    }
+
+    /// An attempt whose answer was lost goes on with its own card and key, even when that card is not in the list any more:
+    /// that is how a card that did work looks, and a new attempt would take a second one. A day later the user is not
+    /// repeating anything but wants another reset.
+    public static func next(after lost: ResetAttempt?, cards: [ResetCard], at now: Date) -> ResetAttempt? {
+        if let lost, now.timeIntervalSince(lost.at) < 86_400 { return lost }
+        return cards.first.map { ResetAttempt(card: $0.id, at: now) }
+    }
+}
+
 /// The services' own command-line tools. They are already signed in, renew their sign-in themselves and never show
 /// it to the app.
 public enum ToolSource {

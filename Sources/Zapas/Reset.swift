@@ -1,12 +1,6 @@
 import SwiftUI
 import ZapasCore
 
-/// One attempt to use a card. Kept until Codex has answered for sure.
-struct ResetAttempt: Codable {
-    var card: String?
-    var key: String
-}
-
 /// The question that is open on the panel, and whose limit it is about.
 struct ResetCase: Equatable {
     var service: ServiceID
@@ -18,7 +12,8 @@ enum ResetStage: Equatable {
 
     static func words(for outcome: ResetOutcome) -> String {
         switch outcome {
-        case .reset, .alreadyRedeemed: t("Ліміт Codex скинуто", "The Codex limit is reset")
+        case .reset: t("Ліміт Codex скинуто", "The Codex limit is reset")
+        case .alreadyRedeemed: t("Картка вже спрацювала минулого разу", "The card had already worked the last time")
         case .nothingToReset: t("Скидати нічого, картка лишилася у вас", "There is nothing to reset, the card is still yours")
         case .noCredit: t("Карток скидання вже немає", "There are no resets left")
         }

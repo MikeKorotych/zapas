@@ -107,7 +107,7 @@ private struct RingCell: View {
         .contentShape(.rect)
         .help(help)
         .accessibilityElement(children: .ignore)
-        .accessibilityActions { if Store.withResets.contains(service), !store.resetCards(service).isEmpty { Button(t("Скинути ліміт", "Reset the limit")) { store.askReset(service) } } }
+        .modifier(ResetAction(store: store, service: service))
         .accessibilityLabel(service.name)
         .accessibilityValue([meter.map { t("лишилося \(Format.percent($0.remaining)), \($0.title)", "\(Format.percent($0.remaining)) left, \($0.title)") } ?? t("немає даних", "no data"), trouble?.text].compactMap { $0 }.joined(separator: ", "))
     }
@@ -118,6 +118,18 @@ private struct RingCell: View {
             meter.isOver(at: store.now) ? t("\(meter.title): оновився", "\(meter.title): reset") : "\(meter.title): \(Format.percent(meter.remaining)). \(store.resetHelp(meter))"
         }
         return (lines + [store.trouble(service)?.help].compactMap { $0 }).joined(separator: "\n")
+    }
+}
+
+/// The badge is inside something that VoiceOver reads as one element, so its click is an action of that element.
+private struct ResetAction: ViewModifier {
+    @ObservedObject var store: Store
+    let service: ServiceID
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            if Store.withResets.contains(service), !store.resetCards(service).isEmpty { Button(t("Скинути ліміт", "Reset the limit")) { store.askReset(service) } }
+        }
     }
 }
 
@@ -162,6 +174,7 @@ private struct TightestRow: View {
         if let meter = store.reading(service)?.headline(at: store.now) ?? store.reading(service)?.meters.first(where: \.isHeadline) {
             // There is no line of its own for the sign-in here, and nothing else needs the user.
             MeterRow(store: store, service: service, meter: meter, warning: trouble?.needsSignIn == true ? t("потрібен вхід", "sign in") : nil) { title }
+                .modifier(ResetAction(store: store, service: service))
         } else {
             HStack(spacing: Column.gap) {
                 title

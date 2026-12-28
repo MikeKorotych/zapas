@@ -35,9 +35,13 @@ import Testing
         let saved = try Storage.decoder.decode(Snapshot.self, from: Storage.encoder.encode(snapshot))
         let reading = try #require(saved.reading(.claude, at: now)), card = try #require(reading.resetCards(at: now).first)
         #expect(reading.meters.count == 2 && reading.meter(for: card, at: now)?.title == "Fable")
-        // The limit was read later than the card, so it is right.
+        // The limit was read no earlier than the card, so it is right.
         #expect(!reading.isIdle(card, at: now) && reading.isIdle(ResetCard(), at: now))
         #expect(Attention.items([.claude: reading], now: now).count == 1)
+        // After a reset the website knows about it first.
+        snapshot[.claude].reading?.takenAt = now - 60
+        let later = try #require(snapshot.reading(.claude, at: now))
+        #expect(later.isIdle(later.resetCards(at: now)[0], at: now))
     }
 
     @Test func aNewResetOfClaudeIsNews() {

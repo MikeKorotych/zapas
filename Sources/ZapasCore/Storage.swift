@@ -34,7 +34,14 @@ public struct Snapshot: Codable, Equatable, Sendable {
     /// Everything that is known about a service at this moment, live or typed in, without what has burned meanwhile.
     public func reading(_ service: ServiceID, at now: Date) -> Reading? {
         var live = self[service].reading
-        if service == .claude, let cards = claudeResets.reading?.resetCards { live?.resetCards = cards }
+        if service == .claude, let limits = live, let resets = claudeResets.reading {
+            // Both places know whether there is something to reset: the later one is right.
+            live?.resetCards = resets.resetCards?.map { card in
+                var card = card
+                if limits.takenAt >= resets.takenAt, limits.meter(for: card, at: now) != nil { card.isIdle = nil }
+                return card
+            }
+        }
         if let reading = live { live?.balances = reading.balances.map { $0.settled(readAt: reading.takenAt, now: now) } }
         let typed = manual.filter { $0.service == service }
         guard !typed.isEmpty else { return live }

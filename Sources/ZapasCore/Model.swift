@@ -200,9 +200,9 @@ public struct Reading: Codable, Equatable, Sendable {
         return meters.first { $0.title == model && !$0.isOver(at: now) }
     }
 
-    /// Whether there is nothing to reset with this card now. The limit itself is read more often than the cards.
+    /// Whether there is nothing to reset with this card now.
     public func isIdle(_ card: ResetCard, at now: Date) -> Bool {
-        meter(for: card, at: now).map { $0.remaining >= 0.995 } ?? card.isIdle ?? false
+        card.isIdle ?? meter(for: card, at: now).map { $0.remaining >= 0.995 } ?? false
     }
 
     /// The resets that can still be used, the one that burns first in front.

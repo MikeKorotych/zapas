@@ -52,5 +52,14 @@ struct ResetTests {
         await #expect(throws: SourceError.self) { try await ToolSource.useCodexReset("card-1", key: "key-3", tool: tool) }
     }
 
+    @Test func aLostAnswerNeverTakesASecondCard() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000), others = [ResetCard(id: "card-2")]
+        let lost = ResetAttempt(card: "card-1", key: "key-1", at: now)
+        // The first card is gone from the list, so it may well have worked.
+        #expect(ResetAttempt.next(after: lost, cards: others, at: now + 600) == lost && ResetAttempt.next(after: lost, cards: [], at: now + 600) == lost)
+        #expect(ResetAttempt.next(after: lost, cards: others, at: now + 2 * 86_400)?.card == "card-2")
+        #expect(ResetAttempt.next(after: nil, cards: others, at: now)?.card == "card-2" && ResetAttempt.next(after: nil, cards: [], at: now) == nil)
+    }
+
     @Test func theNumberOfResets() { #expect([1, 2, 5, 11, 21].map(Format.resets) == ["1 скидання", "2 скидання", "5 скидань", "11 скидань", "21 скидання"]) }
 }

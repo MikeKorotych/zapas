@@ -61,6 +61,8 @@ final class Store: ObservableObject {
     private let network = NWPathMonitor()
     private var clock: Timer?
     private var isReadingClaudeResets = false
+    /// An answer to a question asked before this moment still has the old limit and the used card.
+    private var codexResetAt: Date?
     /// The user went to use a reset of Claude on its website, so the old number is probably wrong.
     private var leftForClaudeAt: Date?
     /// What has been told already.
@@ -229,10 +231,14 @@ final class Store: ObservableObject {
     }
 
     private func ask(_ service: ServiceID) async {
+        let start = Date()
+        var isOutdated: Bool { service == .codex && codexResetAt.map { start < $0 } ?? false }
         defer { refreshing.remove(service) }
         do {
-            accept(try await Source.read(service), from: service)
+            let reading = try await Source.read(service)
+            if !isOutdated { accept(reading, from: service) }
         } catch {
+            guard !isOutdated else { return }
             refuse(error as? SourceError ?? .failed(t("Не вдалося оновити", "Could not update")), from: service)
         }
     }
@@ -306,8 +312,7 @@ final class Store: ObservableObject {
     }
 
     func useCodexReset() {
-        let resetCards = resetCards(.codex)
-        guard let card = resetCards.first, reset?.stage != .working else { return }
+        guard reset?.stage != .working, let attempt = ResetAttempt.next(after: Self.saved(Self.resetAttemptKey), cards: resetCards(.codex), at: Date()) else { return }
         reset = ResetCase(service: .codex, stage: .working)
         guard !isDemo else {
             Task {
@@ -318,14 +323,12 @@ final class Store: ObservableObject {
             }
             return
         }
-        // An attempt whose answer was lost goes on with its own card and key, even after a new start.
-        let lost: ResetAttempt? = Self.saved(Self.resetAttemptKey)
-        let attempt = lost.flatMap { lost in resetCards.contains { $0.id == lost.card } ? lost : nil } ?? ResetAttempt(card: card.id, key: UUID().uuidString)
         Self.save(attempt, Self.resetAttemptKey)
         Task {
             do {
                 let (outcome, reading) = try await ToolSource.useCodexReset(attempt.card, key: attempt.key)
                 UserDefaults.standard.removeObject(forKey: Self.resetAttemptKey)
+                codexResetAt = Date()
                 if let reading { accept(reading, from: .codex, isNews: false) }
                 reset = ResetCase(service: .codex, stage: .done(ResetStage.words(for: outcome)))
             } catch {
