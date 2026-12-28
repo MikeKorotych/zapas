@@ -27,6 +27,9 @@ public enum ServiceID: String, Codable, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// The name where services are chosen: there "Grok" and "Grok Build" stand side by side and are easy to mix up.
+    public var fullName: String { self == .cursor ? "\(name) (Cursor)" : name }
+
     public var group: ServiceGroup {
         switch self {
         case .claude, .codex, .antigravity, .grok, .copilot, .cursor: .subscription

@@ -98,7 +98,7 @@ private struct Named<Control: View>: View {
                 .help(isOn ? t("Вимкнути \(service.name)", "Turn off \(service.name)") : t("Увімкнути \(service.name)", "Turn on \(service.name)")) }
             ServiceIcon(service: service, size: 18).frame(width: 22).opacity(isOn ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
-                Text(service.name)
+                Text(service.fullName)
                 HStack(spacing: 6) {
                     if isOn, !hint.isEmpty { Text(hint).foregroundStyle(.secondary) }
                     if !isWaiting { StatusText(store: store, service: service) }

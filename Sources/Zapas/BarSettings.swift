@@ -63,7 +63,7 @@ private struct BarRow: View {
             Toggle(isOn: Binding(get: { isShown }, set: { store.arrangement.setInBar(service, $0) })) {
                 HStack(spacing: 8) {
                     ServiceIcon(service: service).frame(width: 18)
-                    Text(service.name)
+                    Text(service.fullName)
                 }
                 .contentShape(.rect)
             }
