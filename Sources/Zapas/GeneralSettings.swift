@@ -49,6 +49,10 @@ struct GeneralSettings: View {
                     }
                     .labelsHidden().fixedSize().disabled(!store.notices.low)
                 }
+                Toggle(isOn: $store.notices.pace) {
+                    Text(t("Ліміту не вистачить до оновлення", "A limit will not last until the reset"))
+                    Text(t("Прогноз для тижневих і місячних лімітів, один раз за період.", "A forecast for weekly and monthly limits, once in a period."))
+                }
                 Toggle(t("Тижневий чи місячний ліміт знову повний", "A weekly or monthly limit is full again"), isOn: $store.notices.week)
                 Toggle(isOn: $store.notices.hours) {
                     Text(t("П’ятигодинний ліміт знову повний", "A five-hour limit is full again"))

@@ -184,6 +184,7 @@ struct ArrangementTests {
         arrangement.setInBar(.grok, false)
         arrangement.barStyle = .levels
         arrangement.showsTime = false
+        arrangement.showsForecast = false
         #expect(try JSONDecoder().decode(Arrangement.self, from: JSONEncoder().encode(arrangement)) == arrangement)
     }
 
@@ -197,7 +198,7 @@ struct ArrangementTests {
         #expect(newer.items.map(\.block).sorted { $0.rawValue < $1.rawValue } == [.attention, .credits, .spending, .studios, .subscriptions])
         #expect(!newer[.credits].isShown && newer[.credits].style == .list)
         // The tick is there until it is switched off.
-        #expect(newer.showsTime)
+        #expect(newer.showsTime && newer.showsForecast)
         #expect(newer.barStyle == .oneRow && newer.off == [.grok, .copilot, .cursor] && newer.offInBar.isEmpty)
         let odd = try read(#"{"order":["miniMax","someoneNew","grok"],"barChoices":{"claude":{"limits":["7d"],"colour":"red"},"someoneNew":{},"codex":{"reset":true}}}"#)
         #expect(odd.barChoice(.claude) == BarChoice(limits: ["7d"]) && odd.barChoice(.codex) == BarChoice(reset: true) && odd.barChoices.count == 2)

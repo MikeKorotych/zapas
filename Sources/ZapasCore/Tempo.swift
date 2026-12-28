@@ -25,4 +25,13 @@ extension Meter {
         let end = now.addingTimeInterval(remaining * passed / spent)
         return end < resetsAt ? .runsOut(end) : .lasts
     }
+
+    /// The forecast that is worth a warning: enough of the window has passed to trust the pace, and the limit ends well before
+    /// the reset. To the hour, or to ten minutes on the last day: nobody knows it better.
+    public func runsOutEarly(at now: Date) -> Date? {
+        guard let length, let resetsAt, let ahead = timeLeft(at: now), 1 - ahead >= 0.1, 1 - remaining >= 0.1,
+              case .runsOut(let end) = forecast(at: now), resetsAt.timeIntervalSince(end) >= length * 0.05 else { return nil }
+        let step: TimeInterval = end.timeIntervalSince(now) > 86_400 ? 3600 : 600
+        return Date(timeIntervalSinceReferenceDate: (end.timeIntervalSinceReferenceDate / step).rounded() * step)
+    }
 }

@@ -44,7 +44,7 @@ The GitHub button on the panel leads here, to the repository. The gear button op
 
 The menu bar icon comes in four looks: one row (the default), two rows for a bar that is short of space (macOS hides wide icons; ⌘-drag moves one closer to the clock), only the tightest number, or level bars without numbers. You choose which subscriptions stand there and in what order, and for each one whether to show the weekly limit (the default), the tightest one or specific windows, plus time until reset and credits.
 
-The General tab controls the language, launching at login, the background refresh rate (usual, 3× slower, or only when the panel is open, since each check runs the CLI tools), and macOS notifications. Except for new versions and new limit resets, notifications are off at first and ask for permission when you turn the first one on: expiring money, credits or saved up limit resets (1, 2, 3 or 7 days ahead), a limit almost used up (5, 10, 15 or 25 %), a weekly or monthly limit full again, or a five-hour limit full again when 15 % or less had been left. Each event is reported once, and a click on the notification opens the panel in a window.
+The General tab controls the language, launching at login, the background refresh rate (usual, 3× slower, or only when the panel is open, since each check runs the CLI tools), and macOS notifications. Except for new versions and new limit resets, notifications are off at first and ask for permission when you turn the first one on: expiring money, credits or saved up limit resets (1, 2, 3 or 7 days ahead), a limit almost used up (5, 10, 15 or 25 %), a weekly or monthly limit that will not last until its reset, a weekly or monthly limit full again, or a five-hour limit full again when 15 % or less had been left. Each event is reported once, and a click on the notification opens the panel in a window.
 
 ### Spending history
 
@@ -62,7 +62,7 @@ Only claude.ai knows about the saved resets of Claude, so they need a sign-in of
 
 ### The tick on a bar
 
-The tick shows how much time is left until the reset. A bar longer than the tick means you spend slower than time passes. A shorter one means faster, and the limit may run out before the reset. Point at the row to see when that would happen at this pace. The Panel tab in settings can turn the tick off.
+The tick shows how much time is left until the reset. A bar longer than the tick means you spend slower than time passes. A shorter one means faster, and the limit may run out before the reset. Point at the row to see when that would happen at this pace. If the limit ends well before its reset, the same forecast stands in Attention without pointing: “at this pace runs out Wed 14:00, resets Fri 09:00”. It appears when at least a tenth of the period has passed and a tenth of the limit is spent, so the first busy hour does not count. The Panel tab in settings can turn off both the tick and the forecast.
 
 ## Where the numbers come from
 

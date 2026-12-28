@@ -64,7 +64,8 @@ struct RelaunchTests {
         try FileManager.default.createDirectory(atPath: app + "/Contents/MacOS", withIntermediateDirectories: true)
         // A link and not a copy: macOS does not let copies of its own tools run.
         try FileManager.default.createSymbolicLink(atPath: app + "/Contents/MacOS/App", withDestinationPath: "/bin/sleep")
-        let new = try sleeper("20", at: app + "/Contents/MacOS/App")
+        // Long enough for the slowest Mac: it is stopped at the end of the test.
+        let new = try sleeper("600", at: app + "/Contents/MacOS/App")
         defer { new.terminate() }
         let shell = try watch(from: "5", waitingFor: old.processIdentifier)
         shell.waitUntilExit()

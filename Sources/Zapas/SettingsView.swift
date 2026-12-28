@@ -69,6 +69,11 @@ private struct PanelSettings: View {
                     Text(t("Скільки часу лишилося до оновлення. Смуга коротша за риску: ліміт іде швидше, ніж час.", "How much time is left until the reset. A bar shorter than the tick: the limit goes faster than time."))
                 }
                 .toggleStyle(.green(.automatic))
+                Toggle(isOn: $store.arrangement.showsForecast) {
+                    Text(t("Прогноз в «Увазі»", "Forecast in Attention"))
+                    Text(t("Коли закінчиться ліміт, якщо витрачати так само. З’являється, лише якщо до оновлення його не вистачить.", "When a limit runs out if you go on like this. Shown only when it will not last until the reset."))
+                }
+                .toggleStyle(.green(.automatic))
             }
             Section {
                 HStack {

@@ -128,6 +128,8 @@ public struct Arrangement: Equatable, Sendable {
     public var barStyle: BarStyle
     /// The tick on the bars and rings: how much time is left until the reset.
     public var showsTime: Bool
+    /// When a limit runs out at this pace, among the warnings.
+    public var showsForecast: Bool
     /// Those that came later than the first saved arrangements. Nobody has asked for them, so after an update they wait switched off.
     public static let newcomers: Set<ServiceID> = [.copilot, .cursor]
     /// Services that are switched off.
@@ -140,7 +142,7 @@ public struct Arrangement: Equatable, Sendable {
     public private(set) var barChoices: [ServiceID: BarChoice]
 
     public init(items: [Item] = [], barStyle: BarStyle = .oneRow, off: Set<ServiceID> = Arrangement.newcomers, offInBar: Set<ServiceID> = [],
-                order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:], showsTime: Bool = true) {
+                order: [ServiceID] = [], barChoices: [ServiceID: BarChoice] = [:], showsTime: Bool = true, showsForecast: Bool = true) {
         var known: [Item] = []
         for item in items where !known.contains(where: { $0.block == item.block }) { known.append(item) }
         // A block that a saved arrangement has never heard of goes to its usual place among the others.
@@ -150,6 +152,7 @@ public struct Arrangement: Equatable, Sendable {
         self.items = known
         self.barStyle = barStyle
         self.showsTime = showsTime
+        self.showsForecast = showsForecast
         self.off = off
         self.offInBar = offInBar
         var places: [ServiceID] = []
@@ -184,11 +187,11 @@ public struct Arrangement: Equatable, Sendable {
     public subscript(block: Block) -> Item { items.first { $0.block == block }! }
 
     /// Whether the panel looks the way it does at first.
-    public var isPanelUntouched: Bool { items == Arrangement().items && showsTime }
+    public var isPanelUntouched: Bool { items == Arrangement().items && showsTime && showsForecast }
 
     // MARK: Changing
 
-    public mutating func resetPanel() { (items, showsTime) = (Arrangement().items, true) }
+    public mutating func resetPanel() { (items, showsTime, showsForecast) = (Arrangement().items, true, true) }
 
     public mutating func setShown(_ block: Block, _ isShown: Bool) { change(block) { $0.isShown = isShown } }
 
@@ -228,7 +231,7 @@ public struct Arrangement: Equatable, Sendable {
 
 /// Saved by name. A name from another version of the app is skipped on its own and does not take the rest with it.
 extension Arrangement: Codable {
-    private enum Key: String, CodingKey { case items, barStyle, off, offInBar, order, barChoices, showsTime }
+    private enum Key: String, CodingKey { case items, barStyle, off, offInBar, order, barChoices, showsTime, showsForecast }
 
     private struct Loose: Decodable { var block: String?, isShown: Bool?, style: String? }
     private struct LooseChoice: Decodable { var limits: Set<String>?, lowest: Bool?, reset: Bool?, credits: Bool? }
@@ -249,7 +252,8 @@ extension Arrangement: Codable {
                 guard let service = ServiceID(rawValue: saved.key) else { return }
                 known[service] = BarChoice(limits: saved.value.limits ?? [], lowest: saved.value.lowest ?? false, reset: saved.value.reset ?? false, credits: saved.value.credits ?? false)
             },
-            showsTime: (try? saved.decode(Bool.self, forKey: .showsTime)) ?? true)
+            showsTime: (try? saved.decode(Bool.self, forKey: .showsTime)) ?? true,
+            showsForecast: (try? saved.decode(Bool.self, forKey: .showsForecast)) ?? true)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -257,6 +261,7 @@ extension Arrangement: Codable {
         try saved.encode(items, forKey: .items)
         try saved.encode(barStyle, forKey: .barStyle)
         try saved.encode(showsTime, forKey: .showsTime)
+        try saved.encode(showsForecast, forKey: .showsForecast)
         try saved.encode(off.map(\.rawValue).sorted(), forKey: .off)
         try saved.encode(offInBar.map(\.rawValue).sorted(), forKey: .offInBar)
         try saved.encode(order.map(\.rawValue), forKey: .order)
@@ -274,7 +279,7 @@ extension Snapshot {
 
     /// Everything worth a warning, whether the block of that service is drawn or not.
     public func attention(of arrangement: Arrangement, at now: Date) -> [Attention] {
-        Attention.items(Dictionary(uniqueKeysWithValues: arrangement.watched.compactMap { service in reading(service, at: now).map { (service, $0) } }), now: now)
+        Attention.items(Dictionary(uniqueKeysWithValues: arrangement.watched.compactMap { service in reading(service, at: now).map { (service, $0) } }), now: now, withForecast: arrangement.showsForecast)
     }
 
     /// The blocks to draw now. One without a single warning or service would be only a title. `hasUsage`: there is something

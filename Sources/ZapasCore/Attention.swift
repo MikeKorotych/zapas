@@ -12,11 +12,19 @@ public struct Attention: Equatable, Identifiable, Sendable {
     static let lowLimit = 0.15
 
     /// The nearest date first.
-    public static func items(_ readings: [ServiceID: Reading], now: Date) -> [Attention] {
+    public static func items(_ readings: [ServiceID: Reading], now: Date, withForecast: Bool = true) -> [Attention] {
         ServiceID.allCases.flatMap { service -> [Attention] in
             guard let reading = readings[service] else { return [] }
             var items: [Attention] = []
-            if let tight = reading.headline(at: now), tight.remaining <= lowLimit, let resetsAt = tight.resetsAt {
+            let tight = reading.headline(at: now), isLow = tight.map { $0.remaining <= lowLimit && $0.resetsAt != nil } ?? false
+            // The limit that ends first of all, when it does not last until its reset.
+            let ending = !withForecast ? nil : reading.meters.filter(\.isHeadline).compactMap { meter in meter.runsOutEarly(at: now).map { (meter: meter, end: $0) } }.min { $0.end < $1.end }
+            if let ending, let resetsAt = ending.meter.resetsAt, !isLow || ending.meter.id == tight?.id {
+                let end = Format.moment(ending.end, now: now), reset = Format.moment(resetsAt, now: now), left = Format.percent(ending.meter.remaining)
+                items.append(Attention(service: service, text: isLow
+                    ? t("лишилося \(left), закінчиться \(end), оновиться \(reset)", "\(left) left, runs out \(end), resets \(reset)")
+                    : t("з таким темпом закінчиться \(end), оновиться \(reset)", "at this pace runs out \(end), resets \(reset)"), deadline: ending.end))
+            } else if isLow, let tight, let resetsAt = tight.resetsAt {
                 let left = tight.remaining > 0 ? t("лишилося \(Format.percent(tight.remaining))", "\(Format.percent(tight.remaining)) left") : t("ліміт вичерпано", "limit used up")
                 items.append(Attention(service: service, text: t("\(left), скинеться \(Format.moment(resetsAt, now: now))", "\(left), resets \(Format.moment(resetsAt, now: now))"), deadline: resetsAt))
             }

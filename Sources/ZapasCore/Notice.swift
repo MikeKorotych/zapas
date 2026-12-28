@@ -8,6 +8,8 @@ public struct NoticeSettings: Codable, Equatable, Sendable {
     /// A limit that is almost gone.
     public var low = false
     public var lowLimit = 0.1
+    /// A long limit that at this pace ends before its reset. Told once in a window, while there is still time to slow down.
+    public var pace = false
     /// A long limit that is full again: a week, a month.
     public var week = false
     /// The same for the limit of a few hours, but only when it was in the way: otherwise it is a message every five hours.
@@ -21,7 +23,7 @@ public struct NoticeSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public var isSilent: Bool { !burning && !low && !week && !hours && !cards }
+    public var isSilent: Bool { !burning && !low && !pace && !week && !hours && !cards }
 }
 
 /// What another version of the app has saved keeps everything that this one knows.
@@ -36,6 +38,7 @@ extension NoticeSettings {
         read(.daysBefore, \.daysBefore)
         read(.low, \.low)
         read(.lowLimit, \.lowLimit)
+        read(.pace, \.pace)
         read(.week, \.week)
         read(.hours, \.hours)
         read(.cards, \.cards)
@@ -44,7 +47,7 @@ extension NoticeSettings {
 
 /// One event worth a message. The app looks once a minute, so the same event is seen many times and told once.
 public struct Notice: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case burning, low, renewed, granted }
+    public enum Kind: String, Codable, Sendable { case burning, low, pace, renewed, granted }
 
     public var kind: Kind
     public var service: ServiceID
@@ -65,7 +68,8 @@ public struct Notice: Codable, Equatable, Sendable {
         arrangement.watched.flatMap { service -> [Notice] in
             guard let reading = snapshot.reading(service, at: now) else { return [] }
             return burning(reading, service, settings, now) + reading.meters.filter(\.isHeadline).compactMap { meter in
-                meter.isOver(at: now) ? renewed(meter, service, settings, now) : low(meter, service, settings, now)
+                // A limit that is almost gone says it all: no forecast on top of it.
+                meter.isOver(at: now) ? renewed(meter, service, settings, now) : low(meter, service, settings, now) ?? pace(meter, service, settings, now)
             }
         }
     }
@@ -121,6 +125,12 @@ public struct Notice: Codable, Equatable, Sendable {
         let left = meter.remaining > 0 ? t("лишилося \(Format.percent(meter.remaining))", "\(Format.percent(meter.remaining)) left") : t("ліміт вичерпано", "limit used up")
         return Notice(kind: .low, service: service, subject: meter.id, date: resetsAt, title: "\(service.name): \(left)",
                       text: t("\(meter.title). Оновиться \(Format.moment(resetsAt, now: now)), за \(Format.duration(resetsAt.timeIntervalSince(now))).", "\(meter.title). Resets \(Format.moment(resetsAt, now: now)), in \(Format.duration(resetsAt.timeIntervalSince(now)))."))
+    }
+
+    private static func pace(_ meter: Meter, _ service: ServiceID, _ settings: NoticeSettings, _ now: Date) -> Notice? {
+        guard settings.pace, !meter.isShort, let resetsAt = meter.resetsAt, let end = meter.runsOutEarly(at: now) else { return nil }
+        return Notice(kind: .pace, service: service, subject: meter.id, date: resetsAt, title: t("\(service.name): ліміту не вистачить до оновлення", "\(service.name): the limit will not last until the reset"),
+                      text: t("\(meter.title): лишилося \(Format.percent(meter.remaining)). З таким темпом закінчиться \(Format.moment(end, now: now)), а оновиться \(Format.moment(resetsAt, now: now)).", "\(meter.title): \(Format.percent(meter.remaining)) left. At this pace it runs out \(Format.moment(end, now: now)) and resets \(Format.moment(resetsAt, now: now))."))
     }
 
     /// Only a fresh one: after a night with the lid closed it is still news, after a week away it is not.
