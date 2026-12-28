@@ -23,12 +23,12 @@ final class Updater: NSObject, ObservableObject {
 
     @Published var looksByItself = UserDefaults.standard.object(forKey: looksKey) as? Bool ?? true {
         didSet {
-            UserDefaults.standard.set(looksByItself, forKey: Self.looksKey)
+            Self.save(looksByItself, Self.looksKey)
             lookIfDue()
         }
     }
     @Published var installsByItself = UserDefaults.standard.bool(forKey: installsKey) {
-        didSet { UserDefaults.standard.set(installsByItself, forKey: Self.installsKey) }
+        didSet { Self.save(installsByItself, Self.installsKey) }
     }
 
     private static let looksKey = "looksForUpdates", installsKey = "installsUpdates", laterKey = "updateLaterUntil", countedKey = "updateCountedAt", toldKey = "updateTold"
@@ -68,6 +68,14 @@ final class Updater: NSObject, ObservableObject {
     /// The card on the panel and the dot in the menu bar.
     var isOffered: Bool { release != nil && (stage != .waiting || laterUntil < Date()) }
 
+    /// Already on its way.
+    var isBusy: Bool {
+        switch stage {
+        case .waiting, .failed: false
+        case .downloading, .installing: true
+        }
+    }
+
     // MARK: Looking
 
     /// The clock counts no sleep, so the time since the last look is what decides.
@@ -89,7 +97,12 @@ final class Updater: NSObject, ObservableObject {
 
     private func postpone(until date: Date) {
         laterUntil = date
-        UserDefaults.standard.set(date, forKey: Self.laterKey)
+        Self.save(date, Self.laterKey)
+    }
+
+    /// What is switched for a screenshot must not stay in the real settings.
+    private static func save(_ value: Any, _ key: String) {
+        if !CommandLine.arguments.contains("--demo") { UserDefaults.standard.set(value, forKey: key) }
     }
 
     // MARK: Installing
@@ -106,7 +119,8 @@ final class Updater: NSObject, ObservableObject {
         // An update that did not work is offered again at the next look.
         if case .failed = stage { stage = .waiting }
         guard stage == .waiting else { return }
-        if installsByItself, !NSApp.isActive {
+        // “Later” holds for the updates without asking too.
+        if installsByItself, laterUntil < Date(), !NSApp.isActive {
             // The look is still going on; the next one can only start after it.
             Task {
                 try? await Task.sleep(for: .seconds(1))

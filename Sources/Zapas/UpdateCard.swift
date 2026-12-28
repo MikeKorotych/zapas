@@ -111,7 +111,7 @@ struct UpdateSettings: View {
                 if updater.isLooking { ProgressView().controlSize(.mini) }
                 if let release = updater.release {
                     Text(t("є \(release.version)", "\(release.version) is out")).foregroundStyle(Theme.warning)
-                    Button(t("Оновити", "Update")) { updater.install() }.disabled(updater.stage != .waiting)
+                    Button(t("Оновити", "Update")) { updater.install() }.disabled(updater.isBusy)
                 } else {
                     if let answer = updater.answer { Text(answer) }
                     Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
