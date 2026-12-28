@@ -5,24 +5,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.6.1</title>
-      <pubDate>Mon, 28 Dec 2026 16:32:06 +0000</pubDate>
-      <sparkle:version>9</sparkle:version>
-      <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+      <title>Zapas 1.6.2</title>
+      <pubDate>Mon, 28 Dec 2026 18:12:03 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.6.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- Refreshing is quicker: with the panel open the services are asked side by side and not one after another.
-- The refresh button always answers a press, shows a check mark when everything is up to date, and says whom it still waits for when you point at it.
-- Refreshing also looks for a new version of Zapas, and so does opening the panel.
+      <description sparkle:format="plain-text"><![CDATA[- New switches in the look of iOS: a sliding capsule in the colours of the app instead of the blue buttons, on the panel, in the spending history and in the settings.
+- Check boxes, toggles and the chosen settings tab are green too.
+- Spending is up to date as soon as you open the panel: what is counted once stays, and only what is new is added every few minutes. The question whether to count is asked only once.
 
 ---
 
-- Оновлення швидше: коли панель відкрита, «Запас» питає сервіси одночасно, а не по черзі.
-- Кнопка оновлення завжди реагує на натискання, показує галочку, коли все свіже, а якщо навести на неї – кого ще чекає.
-- Разом із числами перевіряється й нова версія «Запасу». Те саме – коли відкриваєте панель.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6.1/Zapas-1.6.1.dmg" type="application/octet-stream" sparkle:edSignature="mdNgP+9wtzURR+Zxy1xKPjt8PgebV9NDLXt+jybPK3GU5fLCdpJnRDL0ykFqj2u9RsGBvKqYLIwLvlo7Cs6iAw==" length="6004335"></enclosure>
+- Нові перемикачі у стилі iOS: замість синіх кнопок капсула, що плавно ковзає, у кольорах програми. На панелі, в історії витрат і в налаштуваннях.
+- Прапорці, тумблери й активна вкладка налаштувань теж зелені.
+- Витрати актуальні, щойно ви відкрили панель: пораховане зберігається, а кожні кілька хвилин додається лише нове. Згоду на підрахунок програма питає тільки раз.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6.2/Zapas-1.6.2.dmg" type="application/octet-stream" sparkle:edSignature="oFuFd5auzVKWFOtURThcPnngqsmXfCR5IwQLdLMZcGBeXtqbIQAN6xaLIf1kOrJzlA1KipnQ2Zk1dyRrE0UZCg==" length="6069315"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: pbctFxLa9nuJTMyw0NbaKWb7F3r9URq6yNtdN1CE4V3yhZeyLmJH7nbHi84+eq0fhQ2IA9WMOpbd6kkBSix3Bg==
-length: 2050
+edSignature: FIHZ2qIwLBIcYpenpJk7bMUUf0BhUTO+iy6BxdbneP3wBxJ9veybo0N6Bj104Ixd6CySkdAUzgY0pIaEJXc+Dg==
+length: 2252
 -->
