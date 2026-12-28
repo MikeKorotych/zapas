@@ -56,17 +56,17 @@ struct SpendingBlock: View {
             HStack(spacing: 8) {
                 Text(Block.spending.title).font(.callout).foregroundStyle(Theme.quiet).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Picker(t("Період", "Period"), selection: $ledger.period) { ForEach([UsagePeriod.week, .month]) { Text($0.title).tag($0) } }
-                Picker(t("Одиниця", "Unit"), selection: $ledger.unit) { ForEach(SpendingUnit.allCases) { Text($0.title).tag($0) } }
+                Segments(t("Період", "Period"), selection: $ledger.period, of: [.week, .month], name: \.title)
+                Segments(t("Одиниця", "Unit"), selection: $ledger.unit, of: SpendingUnit.allCases, name: \.title)
                 HistoryButton { openWindow(id: "history") }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: false, vertical: true).controlSize(.small)
+            .controlSize(.small)
             if let report {
                 Headline(report: report, unit: ledger.unit, pointed: pointed)
                 SpendingChart(report: report, unit: ledger.unit, pointed: $pointed).frame(height: 46)
                 legend(report)
             }
-            if let progress = ledger.progress ?? (report == nil ? 0 : nil) { CountingRow(progress: progress) }
+            if let progress = ledger.progress { CountingRow(progress: progress) }
         }
         .monospacedDigit()
     }

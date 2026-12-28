@@ -41,8 +41,24 @@ case "--probe":
 
 case "--usage":
     // Counts the tokens from the logs again, apart from what the app has counted, and prints what they come to.
+    // `--usage --times <a copy of usage.db>`: how long it takes to add what is new to it.
     let period = arguments.dropFirst().first.flatMap(UsagePeriod.init) ?? .month
     var isCounted = false
+    if arguments.dropFirst().first == "--times", let copy = arguments.dropFirst(2).first {
+        Task { @MainActor in
+            let history = UsageHistory(file: URL(filePath: copy))
+            func time(_ name: String, _ work: () async throws -> Void) async {
+                let started = Date()
+                do { try await work() } catch { print(error) }
+                print(name, String(format: "%.2f", Date().timeIntervalSince(started)))
+            }
+            for period in UsagePeriod.allCases { await time("report \(period.rawValue)") { _ = try await history.report(period, of: ServiceID.withUsage, prices: .bundled) } }
+            for _ in 1...3 { await time("read") { try await history.read(ServiceID.withUsage) } }
+            isCounted = true
+        }
+        while !isCounted { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+        exit(0)
+    }
     Task { @MainActor in
         let history = UsageHistory(file: FileManager.default.temporaryDirectory.appending(path: "zapas-usage-\(UUID().uuidString).db"))
         let started = Date()

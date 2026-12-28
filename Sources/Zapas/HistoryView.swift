@@ -19,11 +19,11 @@ struct HistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Picker(t("Період", "Period"), selection: $period) { ForEach(UsagePeriod.allCases) { Text($0.title).tag($0) } }.fixedSize()
+                Segments(t("Період", "Period"), selection: $period, of: UsagePeriod.allCases, name: \.title)
                 Spacer()
-                Picker(t("Одиниця", "Unit"), selection: $ledger.unit) { ForEach(SpendingUnit.allCases) { Text($0.title).tag($0) } }.fixedSize()
+                Segments(t("Одиниця", "Unit"), selection: $ledger.unit, of: SpendingUnit.allCases, name: \.title)
             }
-            .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 24).padding(.vertical, 14)
+            .padding(.horizontal, 24).padding(.vertical, 14)
             if ledger.isAllowed != true {
                 SpendingBlock(ledger: ledger, style: .columns, answer: store.setSpending).padding(24)
                 Spacer()
@@ -31,7 +31,7 @@ struct HistoryView: View {
                 ScrollView { content(report).padding(.horizontal, 24).padding(.bottom, 24) }.scrollBounceBehavior(.basedOnSize)
             } else {
                 Spacer()
-                CountingRow(progress: ledger.progress ?? 0).frame(width: 260).frame(maxWidth: .infinity)
+                if let progress = ledger.progress { CountingRow(progress: progress).frame(width: 260).frame(maxWidth: .infinity) }
                 Spacer()
             }
         }

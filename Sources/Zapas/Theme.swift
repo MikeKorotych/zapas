@@ -24,6 +24,9 @@ enum Theme {
     /// The spent part of a bar or a ring. The system's primary colour, made this faint, is lost on glass.
     static let track = adaptive(NSColor(white: 0, alpha: 0.10), NSColor(white: 1, alpha: 0.13))
 
+    /// The chosen part of a switch.
+    static let thumb = adaptive(NSColor(white: 1, alpha: 0.95), NSColor(white: 1, alpha: 0.24))
+
     /// The one main button on a card: white text has to be readable on it.
     static let action = Color(nsColor: rgb(0.11, 0.52, 0.42))
 

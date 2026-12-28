@@ -106,10 +106,8 @@ private struct BlockRow: View {
             DragHandle(id: block, name: block.title, ids: store.arrangement.items.map(\.block), order: order) { store.arrangement.move($0, to: $1) }
             Toggle(block.title, isOn: Binding(get: { item.isShown }, set: { store.arrangement.setShown(block, $0) })).toggleStyle(.checkbox)
             Spacer()
-            Picker(t("Вигляд: \(block.title)", "Look: \(block.title)"), selection: Binding(get: { item.style }, set: { store.arrangement.setStyle(block, $0) })) {
-                ForEach(block.styles) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!item.isShown)
+            Segments(t("Вигляд: \(block.title)", "Look: \(block.title)"), selection: Binding(get: { item.style }, set: { store.arrangement.setStyle(block, $0) }), of: block.styles, name: \.title)
+                .disabled(!item.isShown)
         }
     }
 }

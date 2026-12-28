@@ -17,7 +17,7 @@ final class Ledger: ObservableObject {
     /// Nil until the user has said yes or no.
     @Published private(set) var isAllowed: Bool?
     @Published private(set) var reports: [UsagePeriod: UsageReport] = [:]
-    /// From 0 to 1 while a lot is being read, as the first time.
+    /// From 0 to 1 during the very first count. Later ones only add what is new, and nobody has to see them.
     @Published private(set) var progress: Double?
     /// Of the block on the panel. The window has its own.
     @Published var period: UsagePeriod { didSet { keep(period.rawValue, Self.periodKey); load([period]) } }
@@ -38,6 +38,8 @@ final class Ledger: ObservableObject {
     private var reading: Task<Void, Never>?
     private var readAt = Date.distantPast
     private var shownAt = Date.distantPast
+    /// Nothing has been counted before.
+    private var isFirst = false
 
     init(isDemo: Bool) {
         self.isDemo = isDemo
@@ -62,6 +64,7 @@ final class Ledger: ObservableObject {
 
     func allow() {
         isAllowed = true
+        if !isDemo, reports.isEmpty { progress = 0 }
         keep(true, Self.allowedKey)
         readAt = .distantPast
     }
@@ -95,7 +98,8 @@ final class Ledger: ObservableObject {
         (readAt, readServices) = (Date(), services)
         reading = Task(priority: .utility) { [weak self, history] in
             // What is known already, before anything new is read.
-            await self?.show()
+            await self?.show(UsagePeriod.allCases)
+            self?.isFirst = self?.reports.values.allSatisfy(\.isEmpty) ?? false
             try? await history.read(services) { part in Task { @MainActor in self?.moved(to: part) } }
             guard !Task.isCancelled else { return }
             await self?.show()
@@ -105,7 +109,8 @@ final class Ledger: ObservableObject {
 
     private func moved(to part: Double) {
         guard reading != nil else { return }
-        // A minute of new lines is over before anybody could see it.
+        guard isFirst else { return }
+        // A small month is over before anybody could see it.
         if part < 1, Date().timeIntervalSince(readAt) > 1.5 { progress = part }
         guard Date().timeIntervalSince(shownAt) > 2 else { return }
         shownAt = Date()

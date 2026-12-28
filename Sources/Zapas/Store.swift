@@ -237,12 +237,12 @@ final class Store: ObservableObject {
         }
     }
 
-    /// The logs are on this Mac, so it works without a network too. A hidden block needs no numbers. By the clock once an
-    /// hour is enough: the tools keep their logs for weeks.
+    /// The logs are on this Mac, so it works without a network too. A hidden block needs no numbers. The clock keeps
+    /// up with them, so that whoever opens the panel has only the last minutes to wait for.
     private func refreshSpending(_ trigger: Trigger) {
         let isByClock = trigger == .background && !ledger.isWindowOpen
         guard ledger.isWindowOpen || arrangement[.spending].isShown, !isByClock || refreshRate != .onlyOpened else { return }
-        ledger.update(arrangement.counted, atMostEvery: isByClock ? 3600 : 60)
+        ledger.update(arrangement.counted, atMostEvery: isByClock ? 120 : 5)
     }
 
     /// Switched on by itself only if it has something to say: many have the tool of GitHub and no Copilot.
