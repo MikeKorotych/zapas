@@ -37,13 +37,12 @@ struct HistoryView: View {
         }
         .monospacedDigit()
         .frame(width: Self.width).frame(minHeight: 480, maxHeight: .infinity)
-        .onDisappear { ledger.isWindowOpen = false }
+        .onDisappear { ledger.disappeared(.window) }
         .onAppear {
-            ledger.isWindowOpen = true
+            ledger.appeared(.window)
             store.countSpending()
-            ledger.load([period])
         }
-        .onChange(of: period) { ledger.load([period]) }
+        .onChange(of: period) { ledger.load(period) }
     }
 
     private func content(_ report: UsageReport) -> some View {

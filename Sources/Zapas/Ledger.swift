@@ -20,13 +20,17 @@ final class Ledger: ObservableObject {
     /// From 0 to 1 during the very first count. Later ones only add what is new, and nobody has to see them.
     @Published private(set) var progress: Double?
     /// Of the block on the panel. The window has its own.
-    @Published var period: UsagePeriod { didSet { keep(period.rawValue, Self.periodKey); load([period]) } }
+    @Published var period: UsagePeriod { didSet { keep(period.rawValue, Self.periodKey); load(period) } }
     @Published var unit: SpendingUnit { didSet { keep(unit.rawValue, Self.unitKey) } }
     /// There is something to count on this Mac.
     @Published private(set) var hasLogs: Bool
 
+    enum Viewer { case panel, window }
+    /// Where the numbers are on the screen. To count them all again takes a while, and nobody looks into a closed panel.
+    private var viewers: [Viewer] = []
+    var isSeen: Bool { !viewers.isEmpty }
     /// The history window shows newer numbers while it is open, whether the block is on the panel or not.
-    var isWindowOpen = false
+    var isWindowOpen: Bool { viewers.contains(.window) }
 
     private static let allowedKey = "countsSpending", periodKey = "spendingPeriod", unitKey = "spendingUnit", askedKey = "pricesAskedAt"
     private let isDemo: Bool
@@ -66,7 +70,7 @@ final class Ledger: ObservableObject {
         isAllowed = true
         if !isDemo, reports.isEmpty { progress = 0 }
         keep(true, Self.allowedKey)
-        readAt = .distantPast
+        (readAt, readServices) = (.distantPast, [])
     }
 
     /// Takes the yes back and forgets everything that was counted.
@@ -86,20 +90,22 @@ final class Ledger: ObservableObject {
 
     // MARK: Counting
 
+    func appeared(_ viewer: Viewer) { viewers.append(viewer) }
+
+    func disappeared(_ viewer: Viewer) { viewers.lastIndex(of: viewer).map { _ = viewers.remove(at: $0) } }
+
     /// Reads what the tools have written meanwhile. What has not changed is not opened, so it may be asked for often.
     func update(_ services: [ServiceID], atMostEvery pause: TimeInterval = 60) {
-        let isOther = services != self.services
         self.services = services
         // The first tool may have come after the launch.
         if !hasLogs, !UsageHistory.Places.usual.isEmpty { hasLogs = true }
         guard !isDemo, isAllowed == true, hasLogs else { return }
-        if isOther { load(Array(reports.keys)) }
+        // What is known already, before anything new is read.
+        if isSeen || services != readServices { Task { await show() } }
         guard reading == nil, services != readServices || Date().timeIntervalSince(readAt) >= pause else { return }
         (readAt, readServices) = (Date(), services)
         reading = Task(priority: .utility) { [weak self, history] in
-            // What is known already, before anything new is read.
-            await self?.show(UsagePeriod.allCases)
-            self?.isFirst = self?.reports.values.allSatisfy(\.isEmpty) ?? false
+            self?.isFirst = (try? await history.isEmpty) ?? false
             try? await history.read(services) { part in Task { @MainActor in self?.moved(to: part) } }
             guard !Task.isCancelled else { return }
             await self?.show()
@@ -133,13 +139,15 @@ final class Ledger: ObservableObject {
     }
 
     /// The window asks for the period it shows.
-    func load(_ periods: [UsagePeriod]) {
+    func load(_ period: UsagePeriod) {
         guard !isDemo, isAllowed == true else { return }
-        Task { await show(periods) }
+        Task { await show([period]) }
     }
 
-    private func show(_ periods: [UsagePeriod] = []) async {
-        for period in Set(reports.keys).union(periods).union([period]) {
+    /// First what is on the panel. Then, while somebody looks, all that can be switched to, so that nobody waits for it.
+    private func show(_ periods: [UsagePeriod]? = nil) async {
+        let others: [UsagePeriod] = isWindowOpen ? UsagePeriod.allCases : isSeen ? [.week, .month] : []
+        for period in periods ?? [period] + others.filter({ $0 != period }) {
             let report = try? await history.report(period, of: services, prices: prices)
             if isAllowed == true, let report, reports[period] != report { reports[period] = report }
         }

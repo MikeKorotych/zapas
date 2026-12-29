@@ -18,10 +18,12 @@ struct PanelView: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: PanelContent.width)
         .onAppear {
+            store.ledger.appeared(.panel)
             store.refresh(.opened)
             // Whoever opens the panel sees a new version now and not within the hour.
             store.updater.lookIfDue(after: 60)
         }
+        .onDisappear { store.ledger.disappeared(.panel) }
     }
 }
 

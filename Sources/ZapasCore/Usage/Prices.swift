@@ -101,7 +101,7 @@ public struct Prices: Equatable, Sendable {
         let plain = Self.renamed[Self.plain(model)] ?? Self.plain(model)
         if let price = known[plain] { return price }
         // Antigravity names the same model apart for every depth of thinking.
-        guard let base = plain.firstMatch(of: #/^(.+?)(-(tiered|thinking|minimal|low|medium|high|xhigh|max|build|preview|latest))+$/#)?.1 else { return known[plain + "-preview"] }
+        guard let base = plain.firstMatch(of: Endings.variant)?.1 else { return known[plain + "-preview"] }
         return known[String(base)] ?? known["\(base)-preview"]
     }
 
@@ -109,7 +109,7 @@ public struct Prices: Equatable, Sendable {
     private static let renamed = ["gemini-4-helium": "gemini-helium"]
 
     /// Antigravity names a model apart for every depth of thinking, and in a list that is one model.
-    static func family(_ model: String) -> String { plain(model).replacing(#/(-(tiered|thinking|minimal|low|medium|high|xhigh))+$/#, with: "") }
+    static func family(_ model: String) -> String { plain(model).replacing(Endings.depth, with: "") }
 
     /// "us.anthropic.claude-opus-4-5-20251101-v1:0" and "claude-opus-4-5[1m]" are "claude-opus-4-5", "gpt-4.1-2025-04-14" is "gpt-4.1".
     static func plain(_ model: String) -> String {
@@ -117,7 +117,15 @@ public struct Prices: Equatable, Sendable {
         if let slash = name.lastIndex(of: "/") { name = name[name.index(after: slash)...] }
         if let maker = name.firstRange(of: "anthropic.") { name = name[maker.upperBound...] }
         if let end = name.firstIndex(where: { "[@:".contains($0) }) { name = name[..<end] }
-        name = name.replacing(#/-v\d+$/#, with: "")
-        return String(name.replacing(#/-20\d\d-?\d\d-?\d\d$/#, with: ""))
+        name = name.replacing(Endings.version, with: "")
+        return String(name.replacing(Endings.date, with: ""))
+    }
+
+    /// Kept, because a pattern that stands inside a function is taken apart again on every call.
+    private enum Endings {
+        static let version = #/-v\d+$/#
+        static let date = #/-20\d\d-?\d\d-?\d\d$/#
+        static let depth = #/(-(tiered|thinking|minimal|low|medium|high|xhigh))+$/#
+        static let variant = #/^(.+?)(-(tiered|thinking|minimal|low|medium|high|xhigh|max|build|preview|latest))+$/#
     }
 }

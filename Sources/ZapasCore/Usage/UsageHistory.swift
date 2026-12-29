@@ -45,6 +45,17 @@ public actor UsageHistory {
     private let places: Places
     private var opened: SQLite?
     private var isReading = false
+    /// Moves whenever something new is counted.
+    private var edition = 0
+    private var made: [UsagePeriod: (basis: Basis, report: UsageReport)] = [:]
+
+    /// What a report is made of. As long as all of it is the same, so is the report.
+    private struct Basis: Equatable {
+        var edition: Int
+        var edges: [Date]
+        var services: [ServiceID]
+        var prices: Prices
+    }
 
     public init(file: URL = Storage.folder.appending(path: "usage.db"), places: Places = .usual) {
         self.file = file
@@ -72,21 +83,36 @@ public actor UsageHistory {
     /// Forgets everything that was counted.
     public func forget() {
         opened = nil
+        edition += 1
+        made = [:]
         for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(at: URL(filePath: file.path + end)) }
     }
 
     // MARK: Asking
 
-    /// The answers of a period, given to a report one by one.
+    /// Nothing has been counted yet.
+    public var isEmpty: Bool {
+        get throws {
+            var isEmpty = true
+            try base().prepare("SELECT 1 FROM usage LIMIT 1").run { _ in isEmpty = false }
+            return isEmpty
+        }
+    }
+
+    /// The answers of a period, given to a report one by one. Asked for again when nothing has changed, it costs nothing.
     public func report(_ period: UsagePeriod, of services: [ServiceID], prices: Prices, at now: Date = Date()) throws -> UsageReport {
-        var entries: [UsageEntry] = []
-        let from = period.edges(at: now).first ?? now
-        try base().prepare("SELECT service, at, model, input, write, write_long, read, output, fast, cost FROM usage WHERE at >= ?").run([Int(from.timeIntervalSince1970)]) { row in
+        let edges = period.edges(at: now), basis = Basis(edition: edition, edges: edges, services: services, prices: prices)
+        if let ready = made[period], ready.basis == basis { return ready.report }
+        var sums = UsageSums(period, prices: prices, edges: edges)
+        // One row after another through the whole table: to look up each of them by its time takes longer, even for a day.
+        try base().prepare("SELECT service, at, model, input, write, write_long, read, output, fast, cost FROM usage NOT INDEXED WHERE at >= ?").run([Int((edges.first ?? now).timeIntervalSince1970)]) { row in
             guard let service = row.text(0).flatMap(ServiceID.init), services.contains(service) else { return }
             let tokens = Tokens(input: row.int(3), write: row.int(4), writeLong: row.int(5), read: row.int(6), output: row.int(7))
-            entries.append(UsageEntry(id: 0, service: service, at: Date(timeIntervalSince1970: Double(row.int(1))), model: row.text(2) ?? "", tokens: tokens, isFast: row.int(8) == 1, cost: row.double(9)))
+            sums.add(UsageEntry(id: 0, service: service, at: Date(timeIntervalSince1970: Double(row.int(1))), model: row.text(2) ?? "", tokens: tokens, isFast: row.int(8) == 1, cost: row.double(9)))
         }
-        return UsageReport(period, entries: entries, prices: prices, at: now)
+        let report = sums.report
+        made[period] = (basis, report)
+        return report
     }
 
     // MARK: Reading
@@ -99,10 +125,9 @@ public actor UsageHistory {
         defer { isReading = false }
         let oldest = now.addingTimeInterval(-Self.kept)
         let base = try base()
-        var known: [Int64: (node: Int, size: Int, changed: Int, place: Int, state: LogState)] = [:]
+        var known: [Int64: (node: Int, size: Int, changed: Int, place: Int, state: String?)] = [:]
         try base.prepare("SELECT id, node, size, changed, place, state FROM logs").run { row in
-            let state = row.text(5).flatMap { try? JSONDecoder().decode(LogState.self, from: Data($0.utf8)) } ?? LogState()
-            known[Int64(row.int(0))] = (row.int(1), row.int(2), row.int(3), row.int(4), state)
+            known[Int64(row.int(0))] = (row.int(1), row.int(2), row.int(3), row.int(4), row.text(5))
         }
         // The newest first: today is right long before the whole of the first reading is over.
         let logs = services.flatMap(logs).filter { log in
@@ -118,9 +143,10 @@ public actor UsageHistory {
             let old = known[log.key]
             // Another file with the same name, or one that has become shorter, is read from the start. The answers that are
             // already counted are recognised by their ids.
-            let isSame = old.map { $0.node == log.node && $0.place <= log.size } ?? false
+            let last = old.flatMap { $0.node == log.node && $0.place <= log.size ? $0 : nil }
+            let state = last?.state.flatMap { try? JSONDecoder().decode(LogState.self, from: Data($0.utf8)) }
             do {
-                let (entries, place, state) = try read(log, from: isSame ? old!.place : 0, state: isSame ? old!.state : LogState())
+                let (entries, place, state) = try read(log, from: last?.place ?? 0, state: state ?? LogState())
                 try save(entries.filter { $0.at >= oldest }, log, place: place, state: state, in: base)
             } catch is CancellationError {
                 throw CancellationError()
@@ -211,6 +237,7 @@ public actor UsageHistory {
 
     /// The answers and the place in the log go together: stopped in between, neither is saved.
     private func save(_ entries: [UsageEntry], _ log: Log, place: Int, state: LogState, in base: SQLite) throws {
+        if !entries.isEmpty { edition += 1 }
         try base.together {
             // The same answer again, but a longer one: it was still being written the last time.
             let insert = try base.prepare("""

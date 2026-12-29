@@ -253,6 +253,27 @@ private func moment(_ text: String) -> Date { ISO8601DateFormatter().date(from: 
         #expect(try await total(history).answers == 2)
     }
 
+    @Test func aReportIsMadeAgainOnlyWhenSomethingIsNew() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (history, claude, _) = try history(), log = claude.appending(path: "a.jsonl")
+        func report(_ services: [ServiceID] = [.claude, .codex], prices: Prices = .bundled, at now: Date) async throws -> UsageReport {
+            try await history.report(.week, of: services, prices: prices, at: now)
+        }
+        #expect(try await history.isEmpty)
+        try data(UsageLogTests.claude("m1", output: 10) + "\n").write(to: log)
+        #expect(try await total(history).answers == 1)
+        #expect(try await !history.isEmpty)
+        // The rows are taken away behind its back: nothing new was read, so nobody looks at them again.
+        try SQLite(folder.appending(path: "usage.db")).run("DELETE FROM usage")
+        #expect(try await report(at: now.addingTimeInterval(60)).total.answers == 1)
+        // Other services, prices or days are another report.
+        #expect(try await report([.claude], at: now).isEmpty)
+        #expect(try await report(prices: Prices(table: "claude-opus-5-6 1 1 1 1"), at: now).isEmpty)
+        #expect(try await report(at: now.addingTimeInterval(86_400)).isEmpty)
+        try data([1, 2, 3].map { UsageLogTests.claude("m\($0)", output: 10) + "\n" }.joined()).write(to: log)
+        #expect(try await total(history).answers == 2)
+    }
+
     @Test func switchedOffServicesAreNotCounted() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let (history, claude, codex) = try history()

@@ -242,7 +242,7 @@ final class Store: ObservableObject {
     private func refreshSpending(_ trigger: Trigger) {
         let isByClock = trigger == .background && !ledger.isWindowOpen
         guard ledger.isWindowOpen || arrangement[.spending].isShown, !isByClock || refreshRate != .onlyOpened else { return }
-        ledger.update(arrangement.counted, atMostEvery: isByClock ? 120 : 5)
+        ledger.update(arrangement.counted, atMostEvery: isByClock ? (ledger.isSeen ? 120 : 600) : 5)
     }
 
     /// Switched on by itself only if it has something to say: many have the tool of GitHub and no Copilot.

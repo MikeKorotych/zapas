@@ -162,31 +162,50 @@ public struct UsageReport: Equatable, Sendable {
 
     /// An entry outside the period is left out.
     public init(_ period: UsagePeriod, entries: some Sequence<UsageEntry>, prices: Prices, at now: Date, calendar: Calendar = .current) {
-        self.period = period
-        let edges = period.edges(at: now, calendar: calendar)
-        columns = zip(edges, edges.dropFirst()).map { Column(start: $0, end: $1) }
-        var byModel: [ServiceID: [String: Spending]] = [:]
-        // A handful of models among many thousands of answers.
-        var models: [String: (name: String, price: Price?)] = [:]
-        for entry in entries {
-            // The first edge after the entry: it lies in the column before that.
-            var low = 0, high = edges.count
-            while low < high {
-                let middle = (low + high) / 2
-                if edges[middle] > entry.at { high = middle } else { low = middle + 1 }
-            }
-            guard low > 0, low < edges.count else { continue }
-            let model = models[entry.model] ?? (Prices.family(entry.model), prices[entry.model])
-            models[entry.model] = model
-            let spending = Spending(entry, price: model.price)
-            columns[low - 1].services[entry.service, default: Spending()] += spending
-            services[entry.service, default: Spending()] += spending
-            byModel[entry.service, default: [:]][model.name, default: Spending()] += spending
-            total += spending
+        var sums = UsageSums(period, prices: prices, edges: period.edges(at: now, calendar: calendar))
+        entries.forEach { sums.add($0) }
+        self = sums.report
+    }
+
+    fileprivate init(_ period: UsagePeriod, columns: [Column]) { (self.period, self.columns) = (period, columns) }
+}
+
+/// A report in the making: many thousands of answers go through it one by one, and none of them stays in memory.
+struct UsageSums {
+    private let edges: [Date], prices: Prices
+    private var sums: UsageReport
+    private var byModel: [ServiceID: [String: Spending]] = [:]
+    /// A handful of models among all the answers.
+    private var models: [String: (name: String, price: Price?)] = [:]
+
+    init(_ period: UsagePeriod, prices: Prices, edges: [Date]) {
+        (self.edges, self.prices) = (edges, prices)
+        sums = UsageReport(period, columns: zip(edges, edges.dropFirst()).map { UsageReport.Column(start: $0, end: $1) })
+    }
+
+    mutating func add(_ entry: UsageEntry) {
+        // The first edge after the entry: it lies in the column before that.
+        var low = 0, high = edges.count
+        while low < high {
+            let middle = (low + high) / 2
+            if edges[middle] > entry.at { high = middle } else { low = middle + 1 }
         }
-        self.models = byModel.mapValues { models in
-            models.map { Model(name: $0.key, spending: $0.value) }
+        guard low > 0, low < edges.count else { return }
+        let model = models[entry.model] ?? (Prices.family(entry.model), prices[entry.model])
+        models[entry.model] = model
+        let spending = Spending(entry, price: model.price)
+        sums.columns[low - 1].services[entry.service, default: Spending()] += spending
+        sums.services[entry.service, default: Spending()] += spending
+        byModel[entry.service, default: [:]][model.name, default: Spending()] += spending
+        sums.total += spending
+    }
+
+    var report: UsageReport {
+        var report = sums
+        report.models = byModel.mapValues { models in
+            models.map { UsageReport.Model(name: $0.key, spending: $0.value) }
                 .sorted { ($0.spending.dollars, $0.spending.tokens.total, $1.name) > ($1.spending.dollars, $1.spending.tokens.total, $0.name) }
         }
+        return report
     }
 }

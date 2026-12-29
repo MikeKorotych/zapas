@@ -32,10 +32,14 @@ enum StatusImage {
         store.arrangement.inBar.map { Item(service: $0, values: store.barValues($0), isStale: store.isStale($0)) }
     }
 
+    /// The one with the dot. A new picture in the bar costs macOS far more than drawing it.
+    private static var news: (of: NSImage, image: NSImage)?
+
     /// With a new version to install, a dot stands after the numbers.
     static func make(_ items: [Item], style: BarStyle, hasNews: Bool) -> NSImage {
         let image = make(items, style: style)
         guard hasNews else { return image }
+        if let news, news.of === image { return news.image }
         let dot: CGFloat = 5, size = image.size
         let marked = NSImage(size: NSSize(width: size.width + 4 + dot, height: size.height), flipped: false) { _ in
             image.draw(in: NSRect(origin: .zero, size: size))
@@ -45,6 +49,7 @@ enum StatusImage {
         }
         marked.isTemplate = true
         marked.accessibilityDescription = [image.accessibilityDescription, t("є нова версія", "a new version is out")].compactMap { $0 }.joined(separator: "; ")
+        news = (image, marked)
         return marked
     }
 
