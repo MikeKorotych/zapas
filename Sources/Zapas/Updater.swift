@@ -95,6 +95,9 @@ final class Updater: NSObject, ObservableObject {
 
     func later() { postpone(until: Date().addingTimeInterval(24 * 60 * 60)) }
 
+    /// Whoever clicks on the message about it wants to see it now.
+    func offer() { postpone(until: .distantPast) }
+
     private func postpone(until date: Date) {
         laterUntil = date
         Self.save(date, Self.laterKey)

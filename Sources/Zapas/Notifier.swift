@@ -7,14 +7,15 @@ import ZapasCore
 final class Notifier: NSObject, ObservableObject {
     @Published private(set) var permission = UNAuthorizationStatus.notDetermined
 
-    /// What a click on a message does. A click may also start the app, and then it waits until there is something to do.
-    var openPanel: (() -> Void)? {
+    /// What a click on a message does, and whether it was the one about a new version. A click may also start the app, and then it
+    /// waits until there is something to do.
+    var openPanel: ((_ forUpdate: Bool) -> Void)? {
         didSet {
-            if isClicked { openPanel?() }
-            isClicked = false
+            if let clicked { openPanel?(clicked) }
+            clicked = nil
         }
     }
-    private var isClicked = false
+    private var clicked: Bool?
 
     /// Started from the build folder without its bundle, the app has no notifications, and asking for them crashes it.
     private let center = Bundle.main.bundleIdentifier == nil ? nil : UNUserNotificationCenter.current()
@@ -54,8 +55,10 @@ final class Notifier: NSObject, ObservableObject {
         content.title = t("Вийшов «Запас» \(release.version)", "Zapas \(release.version) is out")
         content.body = release.news.first ?? t("Натисніть, щоб оновити.", "Click to update.")
         content.sound = .default
-        try? await center?.add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
+        try? await center?.add(UNNotificationRequest(identifier: Self.update, content: content, trigger: nil))
     }
+
+    fileprivate static let update = "update"
 
     func openSystemSettings() {
         let id = Bundle.main.bundleIdentifier ?? ""
@@ -71,6 +74,7 @@ extension Notifier: @preconcurrency UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        if let openPanel { openPanel() } else { isClicked = true }
+        let forUpdate = response.notification.request.identifier == Self.update
+        if let openPanel { openPanel(forUpdate) } else { clicked = forUpdate }
     }
 }

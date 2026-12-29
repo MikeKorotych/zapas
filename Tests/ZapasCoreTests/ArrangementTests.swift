@@ -195,7 +195,8 @@ struct ArrangementTests {
         {"items":[{"block":"weather","isShown":true,"style":"sun"},{"block":"credits","isShown":false,"style":"globe"},
          {"block":"attention"},{"block":"credits","isShown":true}],"barStyle":"hologram","off":["grok","someoneNew"],"offInBar":7}
         """)
-        #expect(newer.items.map(\.block).sorted { $0.rawValue < $1.rawValue } == [.attention, .credits, .spending, .studios, .subscriptions])
+        let blocks: [String] = newer.items.map(\.block.rawValue).sorted()
+        #expect(blocks == ["attention", "credits", "spending", "studios", "subscriptions"])
         #expect(!newer[.credits].isShown && newer[.credits].style == .list)
         // The tick is there until it is switched off.
         #expect(newer.showsTime && newer.showsForecast)

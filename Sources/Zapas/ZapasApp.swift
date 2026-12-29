@@ -55,7 +55,10 @@ private struct MenuBarLabel: View {
         Image(nsImage: image)
             .accessibilityLabel(image.accessibilityDescription ?? t("Запас", "Zapas"))
             .onAppear {
-                store.notifier.openPanel = { openWindow(id: "panel") }
+                store.notifier.openPanel = { forUpdate in
+                    if forUpdate { updater.offer() }
+                    openWindow(id: "panel")
+                }
                 let arguments = CommandLine.arguments
                 if arguments.contains("--panel") { openWindow(id: "panel") }
                 if store.isFirstLaunch || arguments.contains("--welcome") { openWindow(id: "welcome") }
