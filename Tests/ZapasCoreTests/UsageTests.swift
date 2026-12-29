@@ -112,7 +112,8 @@ private func moment(_ text: String) -> Date { ISO8601DateFormatter().date(from: 
     @Test func everyKindOfTokenHasItsPrice() {
         let million = 1_000_000
         let cost = prices["claude-opus-5-6"]?.cost(of: Tokens(input: million, write: million, writeLong: million, read: million, output: million))
-        #expect(cost == 4 + 5 + 8 + 0.2 + 20)
+        let sum: Double = 4 + 5 + 8 + 0.2 + 20
+        #expect(cost == sum)
         #expect(prices["claude-opus-5-6"]?.cost(of: Tokens(input: million), isFast: true) == 8)
         #expect(prices["gemini-3.1-pro"]?.cost(of: Tokens(write: million)) == 2)
     }
