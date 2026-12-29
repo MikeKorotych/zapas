@@ -5,24 +5,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.6.2</title>
-      <pubDate>Mon, 28 Dec 2026 18:12:03 +0000</pubDate>
-      <sparkle:version>10</sparkle:version>
-      <sparkle:shortVersionString>1.6.2</sparkle:shortVersionString>
+      <title>Zapas 1.7</title>
+      <pubDate>Tue, 29 Dec 2026 03:11:41 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- New switches in the look of iOS: a sliding capsule in the colours of the app instead of the blue buttons, on the panel, in the spending history and in the settings.
-- Check boxes, toggles and the chosen settings tab are green too.
-- Spending is up to date as soon as you open the panel: what is counted once stays, and only what is new is added every few minutes. The question whether to count is asked only once.
+      <description sparkle:format="plain-text"><![CDATA[- A forecast in Attention: when a limit will run out if you go on like this, shown only when it will not last until its reset.
+- A notification about the same, once in a period. It is off at first: Settings, General.
+- Less work for the processor: the spending is counted again while you look at it, and only now and then behind a closed panel. The numbers are there as soon as you open it.
+- A click on the message about a new version shows it on the panel even after “Later”.
 
 ---
 
-- Нові перемикачі у стилі iOS: замість синіх кнопок капсула, що плавно ковзає, у кольорах програми. На панелі, в історії витрат і в налаштуваннях.
-- Прапорці, тумблери й активна вкладка налаштувань теж зелені.
-- Витрати актуальні, щойно ви відкрили панель: пораховане зберігається, а кожні кілька хвилин додається лише нове. Згоду на підрахунок програма питає тільки раз.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.6.2/Zapas-1.6.2.dmg" type="application/octet-stream" sparkle:edSignature="oFuFd5auzVKWFOtURThcPnngqsmXfCR5IwQLdLMZcGBeXtqbIQAN6xaLIf1kOrJzlA1KipnQ2Zk1dyRrE0UZCg==" length="6069315"></enclosure>
+- Прогноз в «Увазі»: коли закінчиться ліміт, якщо витрачати так само. З’являється, лише якщо до оновлення його не вистачить.
+- Сповіщення про це саме, один раз за період. Спочатку вимкнене: «Налаштування…» → «Загальні».
+- Менше роботи для процесора: витрати перераховуються, коли ви на них дивитеся, а за закритою панеллю лише зрідка. Щойно ви її відкриєте, числа вже на місці.
+- Клік по сповіщенню про нову версію показує її на панелі навіть після «Пізніше».]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.7/Zapas-1.7.dmg" type="application/octet-stream" sparkle:edSignature="pp1QUKWZHIl82JqFRqp3L5JiHW1BAAu6HqqifOvWlvO6NxmFkvrqafQq7LNtminLcgPSbEEr+N6n45/GYqUtCw==" length="6099855"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: FIHZ2qIwLBIcYpenpJk7bMUUf0BhUTO+iy6BxdbneP3wBxJ9veybo0N6Bj104Ixd6CySkdAUzgY0pIaEJXc+Dg==
-length: 2252
+edSignature: /dn2q2pGOh7/xBaaJnl2drhV8i5NL+RT1MTF8qDKvDF+RaDmdka3GXkQlmkbKkMqVBWv6Crf/XhxNkOMWs+iBw==
+length: 2471
 -->
