@@ -34,7 +34,9 @@ final class Ledger: ObservableObject {
 
     private static let allowedKey = "countsSpending", periodKey = "spendingPeriod", unitKey = "spendingUnit", askedKey = "pricesAskedAt"
     private let isDemo: Bool
-    private let history = UsageHistory()
+    private let places: UsageHistory.Places
+    private let history: UsageHistory
+    private let saved: UserDefaults
     private var prices = PriceSource.load()
     private var services: [ServiceID] = []
     /// Those that the running or the last reading is about.
@@ -45,10 +47,10 @@ final class Ledger: ObservableObject {
     /// Nothing has been counted before.
     private var isFirst = false
 
-    init(isDemo: Bool) {
-        self.isDemo = isDemo
-        let saved = UserDefaults.standard
-        hasLogs = isDemo || !UsageHistory.Places.usual.isEmpty
+    /// Other places and settings are for the tests.
+    init(isDemo: Bool, places: UsageHistory.Places = .usual, history: UsageHistory = UsageHistory(), saved: UserDefaults = .standard) {
+        (self.isDemo, self.places, self.history, self.saved) = (isDemo, places, history, saved)
+        hasLogs = isDemo || !places.isEmpty
         // `--demo --spending ask`: the question is checked by screenshot too.
         let isAsking = CommandLine.arguments.contains("--spending")
         isAllowed = isDemo ? (isAsking ? nil : true) : saved.object(forKey: Self.allowedKey) as? Bool
@@ -61,7 +63,7 @@ final class Ledger: ObservableObject {
     }
 
     private func keep(_ value: Any, _ key: String) {
-        if !isDemo { UserDefaults.standard.set(value, forKey: key) }
+        if !isDemo { saved.set(value, forKey: key) }
     }
 
     // MARK: Yes and no
@@ -98,7 +100,7 @@ final class Ledger: ObservableObject {
     func update(_ services: [ServiceID], atMostEvery pause: TimeInterval = 60) {
         self.services = services
         // The first tool may have come after the launch.
-        if !hasLogs, !UsageHistory.Places.usual.isEmpty { hasLogs = true }
+        if !hasLogs, !places.isEmpty { hasLogs = true }
         guard !isDemo, isAllowed == true, hasLogs else { return }
         // What is known already, before anything new is read.
         if isSeen || services != readServices { Task { await show() } }
@@ -128,9 +130,9 @@ final class Ledger: ObservableObject {
         // Something was switched on while the others were being read.
         if services != readServices { update(services) }
         guard reports.values.contains(where: { $0.total.unpriced > 0 }) else { return }
-        let asked = UserDefaults.standard.object(forKey: Self.askedKey) as? Date ?? .distantPast
+        let asked = saved.object(forKey: Self.askedKey) as? Date ?? .distantPast
         guard abs(asked.timeIntervalSinceNow) > 86_400 else { return }
-        UserDefaults.standard.set(Date(), forKey: Self.askedKey)
+        saved.set(Date(), forKey: Self.askedKey)
         Task {
             guard let newer = await PriceSource.ask() else { return }
             prices = newer

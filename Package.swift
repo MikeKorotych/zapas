@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "ZapasCore", dependencies: [.product(name: "libzstd", package: "zstd")], path: "Sources/ZapasCore"),
         .executableTarget(name: "Zapas", dependencies: ["ZapasCore", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/Zapas"),
         .testTarget(name: "ZapasCoreTests", dependencies: ["ZapasCore", .product(name: "libzstd", package: "zstd")], path: "Tests/ZapasCoreTests"),
+        .testTarget(name: "ZapasTests", dependencies: ["Zapas"], path: "Tests/ZapasTests"),
     ],
     swiftLanguageModes: [.v5]
 )
