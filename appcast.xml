@@ -5,26 +5,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Zapas</title>
     <sparkle:bundleIdentifier>com.mikekorotych.zapas</sparkle:bundleIdentifier>
     <item>
-      <title>Zapas 1.7</title>
-      <pubDate>Tue, 29 Dec 2026 03:11:41 +0000</pubDate>
-      <sparkle:version>12</sparkle:version>
-      <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+      <title>Zapas 1.7.1</title>
+      <pubDate>Thu, 31 Dec 2026 05:38:48 +0000</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[- A forecast in Attention: when a limit will run out if you go on like this, shown only when it will not last until its reset.
-- A notification about the same, once in a period. It is off at first: Settings, General.
-- Less work for the processor: the spending is counted again while you look at it, and only now and then behind a closed panel. The numbers are there as soon as you open it.
-- A click on the message about a new version shows it on the panel even after “Later”.
+      <description sparkle:format="plain-text"><![CDATA[- A new icon: the same drawing, now with real depth, sharp in every size.
 
 ---
 
-- Прогноз в «Увазі»: коли закінчиться ліміт, якщо витрачати так само. З’являється, лише якщо до оновлення його не вистачить.
-- Сповіщення про це саме, один раз за період. Спочатку вимкнене: «Налаштування…» → «Загальні».
-- Менше роботи для процесора: витрати перераховуються, коли ви на них дивитеся, а за закритою панеллю лише зрідка. Щойно ви її відкриєте, числа вже на місці.
-- Клік по сповіщенню про нову версію показує її на панелі навіть після «Пізніше».]]></description>
-      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.7/Zapas-1.7.dmg" type="application/octet-stream" sparkle:edSignature="pp1QUKWZHIl82JqFRqp3L5JiHW1BAAu6HqqifOvWlvO6NxmFkvrqafQq7LNtminLcgPSbEEr+N6n45/GYqUtCw==" length="6099855"></enclosure>
+- Нова іконка: той самий малюнок, але об’ємний і чіткий у кожному розмірі.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/zapas/releases/download/v1.7.1/Zapas-1.7.1.dmg" type="application/octet-stream" sparkle:edSignature="YSErPyeyhVdlFb7J6EiqfkQaC4CIMD+0IVFp/UVxZY4PypPyKzRXdXB4ODNqZEkdAt8glrN9vOOxjd3aRTeiDw==" length="5897240"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: /dn2q2pGOh7/xBaaJnl2drhV8i5NL+RT1MTF8qDKvDF+RaDmdka3GXkQlmkbKkMqVBWv6Crf/XhxNkOMWs+iBw==
-length: 2471
+edSignature: ENgi8bmnTmG63ANmoCK4AUnRJNU9nV71nqlemEd/6by+nu3/Z75QULW5D2hCk80NwCdZ0SBf1J5ftp/2wUYMDw==
+length: 1375
 -->
